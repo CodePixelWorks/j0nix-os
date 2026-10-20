@@ -967,16 +967,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1791378645,
-        "narHash": "sha256-9Eix+ZUcI9IUklrtJAD9l/nTcS/Byz7fi94Y3InxS2Y=",
+        "lastModified": 1792508453,
+        "narHash": "sha256-y+V5RFJcjnV1+ZzImkfiSJ97iDIflanjP2OR9lemvTs=",
         "ref": "refs/heads/main",
-        "rev": "428bfcd1c9ee34965400bb359349f518140c9920",
-        "revCount": 437,
+        "rev": "d2427d4d15b36df40468f5a58bbd67cdba19835d",
+        "revCount": 438,
         "type": "git",
         "url": "https://github.com/hyprwm/hyprland-plugins"
       },
       "original": {
-        "rev": "428bfcd1c9ee34965400bb359349f518140c9920",
+        "rev": "d2427d4d15b36df40468f5a58bbd67cdba19835d",
         "type": "git",
         "url": "https://github.com/hyprwm/hyprland-plugins"
       }
