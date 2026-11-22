@@ -1351,16 +1351,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1795185033,
-        "narHash": "sha256-0H1MqJ/OkMbfUeigsoo7Cqn3xiqaF6pm9pI7kbZYDXk=",
+        "lastModified": 1795390988,
+        "narHash": "sha256-+9PntpS1H0MrdC2L9TZIfK1uQPbkM55P4fGBe511E2g=",
         "ref": "refs/heads/main",
-        "rev": "ef4b3e4a6f2b2ff7444463834a6f80170e115bae",
-        "revCount": 168,
+        "rev": "1bb0008d355182c5dc5a7a98c5e622a02b5f6b0c",
+        "revCount": 171,
         "type": "git",
         "url": "https://git.j0lab.xyz/Rust/nil-mcp.git"
       },
       "original": {
-        "rev": "ef4b3e4a6f2b2ff7444463834a6f80170e115bae",
+        "rev": "1bb0008d355182c5dc5a7a98c5e622a02b5f6b0c",
         "type": "git",
         "url": "https://git.j0lab.xyz/Rust/nil-mcp.git"
       }
