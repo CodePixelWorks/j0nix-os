@@ -116,7 +116,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     hyprland-plugins = {
-      url = "git+https://github.com/hyprwm/hyprland-plugins?rev=428bfcd1c9ee34965400bb359349f518140c9920";
+      url = "git+https://github.com/hyprwm/hyprland-plugins?rev=d2427d4d15b36df40468f5a58bbd67cdba19835d";
       inputs.hyprland.follows = "hyprland";
     };
     hypr-dynamic-cursors = {
