@@ -404,12 +404,12 @@
         "rev": "aada56d20faa6e35d42c7d1b3a3293c885a1e270",
         "revCount": 73,
         "type": "git",
-        "url": "https://git.j0lab.xyz/Rust/file-toolbox-mcp.git"
+        "url": "ssh://git@git.j0lab.xyz/Rust/file-toolbox-mcp.git"
       },
       "original": {
         "rev": "aada56d20faa6e35d42c7d1b3a3293c885a1e270",
         "type": "git",
-        "url": "https://git.j0lab.xyz/Rust/file-toolbox-mcp.git"
+        "url": "ssh://git@git.j0lab.xyz/Rust/file-toolbox-mcp.git"
       }
     },
     "firefox-gnome-theme": {
@@ -1356,12 +1356,12 @@
         "rev": "1bb0008d355182c5dc5a7a98c5e622a02b5f6b0c",
         "revCount": 171,
         "type": "git",
-        "url": "https://git.j0lab.xyz/Rust/nil-mcp.git"
+        "url": "ssh://git@git.j0lab.xyz/Rust/nil-mcp.git"
       },
       "original": {
         "rev": "1bb0008d355182c5dc5a7a98c5e622a02b5f6b0c",
         "type": "git",
-        "url": "https://git.j0lab.xyz/Rust/nil-mcp.git"
+        "url": "ssh://git@git.j0lab.xyz/Rust/nil-mcp.git"
       }
     },
     "nix-cachyos-kernel": {
