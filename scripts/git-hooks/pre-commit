@@ -23,6 +23,25 @@ if git diff --cached --name-only | grep -qE '^(templates/README\.md\.tmpl|script
     git add README.md
 fi
 
+# Guard: private git.j0lab.xyz flake inputs must use git+ssh.
+# Gitea has password auth disabled and root-run `sudo nixos-rebuild`
+# fetches have no https credentials; an https URL here causes a
+# username prompt that blocks the rebuild. Renovate digest updates
+# preserve the URL scheme, but this hook fails loudly if an https
+# URL ever sneaks back into flake.nix. (Hermes sub-input URLs in
+# flake.lock are intentionally exempt: they are fetched inside the
+# hermes tarball, not by root.)
+if git diff --cached --name-only | grep -q '^flake\.nix$'; then
+    if grep -nE 'git\+https://git\.j0lab\.xyz' flake.nix; then
+        echo ""
+        echo "ERROR: private git.j0lab.xyz inputs must use git+ssh, not https."
+        echo "       (no password auth on Gitea; root rebuilds cannot auth https)"
+        echo "       Fix: rewrite the URL to git+ssh://git@git.j0lab.xyz/... and run: nix flake lock"
+        echo ""
+        exit 1
+    fi
+fi
+
 # Verify README is up to date
 if ! python3 scripts/regenerate-readme.py --scope "$SCOPE" --check >/dev/null 2>&1; then
     echo ""
