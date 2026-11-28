@@ -62,16 +62,21 @@ in
         # overlay). Appended to by hyprland.nix (hyprland.cachix.org),
         # aagl.nix (its own nixConfig) and the fleet attic below.
         "https://cache.lantian.pub/lantian"
-        # Fleet attic — CI-pushed packages and local builds shared with
-        # the servers. Attic serves each cache under its own route
-        # (/default); the bare host URL returns 404 for nix-cache-info,
-        # which made every fleet-attic lookup fail silently.
-        "https://cache.j0lab.xyz/default"
+        # In-house attic caches (mirror of the CACHES table in the
+        # Rust-MCP pipelines): mcp-pkgs (MCP package outputs pushed by
+        # the Rust repos' release builds) and fleet (shared fleet
+        # packages). Attic serves each cache under its own route; a
+        # bare-host or wrong-route URL returns 404 for nix-cache-info
+        # and every lookup fails silently (nix falls through).
+        "https://cache.j0lab.xyz/mcp-pkgs"
+        "https://cache.j0lab.xyz/fleet"
       ];
       trustedPublicKeys = [
         "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
-        # fleet attic signing key (attic cache 'default')
-        "default:5H4f5V5KItu2HsoWWFVZv7gl6gW8F7hmp2vbjSvzQKA="
+        # mcp-pkgs + fleet attic signing keys (same as the CACHES table
+        # in the Rust-MCP pipelines)
+        "mcp-pkgs:4ukmQiXmYrnLQG88pCvleSGT+fDMdeUjTtNSjT3Nxwk="
+        "fleet:paxYbbjwD+72mViscm/YFqofdqoPMfGVX4PPVeOsIJs="
       ];
       gc = {
         automatic = lib.mkDefault true;
