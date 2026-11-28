@@ -62,7 +62,7 @@
       url = "git+ssh://git@git.j0lab.xyz/Rust/file-toolbox-mcp.git?rev=aada56d20faa6e35d42c7d1b3a3293c885a1e270";
     };
     sops-nix = {
-      url = "git+https://github.com/Mic92/sops-nix?rev=44931708c62937c2b1bf7953902989fa5bb9ee1b";
+      url = "git+https://github.com/Mic92/sops-nix?rev=a1438ca361b05d1e70854d5495abcb34fdf6ff47";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
