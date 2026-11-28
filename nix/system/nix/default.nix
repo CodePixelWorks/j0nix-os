@@ -56,16 +56,18 @@ in
       allowUnfree = lib.mkDefault true;
       experimentalFeatures = lib.mkDefault [ "nix-command" "flakes" ];
       trustedUsers = lib.mkDefault ([ "root" ] ++ users);
-      substituters = lib.mkDefault [
-        "https://attic.xuyh0120.win/lantian"
-        "https://hyprland.cachix.org"
+      substituters = [
+        # CachyOS kernel binary cache (see nix-cachyos-kernel README;
+        # cache hits require the flake's own nixpkgs rev via the pinned
+        # overlay). Appended to by hyprland.nix (hyprland.cachix.org),
+        # aagl.nix (its own nixConfig) and the fleet attic below.
+        "https://cache.lantian.pub/lantian"
         # Fleet attic (cache.j0lab.xyz) — CI-pushed packages and local
         # builds shared with the servers.
         "https://cache.j0lab.xyz"
       ];
-      trustedPublicKeys = lib.mkDefault [
-        "lantian:EeAUQ+W+6r7EtwnmYjeVwx5kOGEBpjlBfPlzGlTNvHc="
-        "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
+      trustedPublicKeys = [
+        "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
         # fleet attic signing key (attic cache 'default')
         "default:5H4f5V5KItu2HsoWWFVZv7gl6gW8F7hmp2vbjSvzQKA="
       ];

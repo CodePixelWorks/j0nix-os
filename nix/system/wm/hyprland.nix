@@ -672,9 +672,12 @@ in
     portalPackage = pkgs.xdg-desktop-portal-hyprland;
   };
 
+  # mkAfter: APPEND to the central substituter list in nix/system/nix;
+  # a plain assignment here overwrote it (the lantian/fleet caches were
+  # silently dropped from the live nix.conf).
   nix.settings = {
-    substituters = [ "https://hyprland.cachix.org" ];
-    trusted-public-keys = [ "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc=" ];
+    substituters = lib.mkAfter [ "https://hyprland.cachix.org" ];
+    trusted-public-keys = lib.mkAfter [ "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc=" ];
   };
 
   xdg.portal = {
