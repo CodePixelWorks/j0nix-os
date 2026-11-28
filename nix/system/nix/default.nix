@@ -62,9 +62,11 @@ in
         # overlay). Appended to by hyprland.nix (hyprland.cachix.org),
         # aagl.nix (its own nixConfig) and the fleet attic below.
         "https://cache.lantian.pub/lantian"
-        # Fleet attic (cache.j0lab.xyz) — CI-pushed packages and local
-        # builds shared with the servers.
-        "https://cache.j0lab.xyz"
+        # Fleet attic — CI-pushed packages and local builds shared with
+        # the servers. Attic serves each cache under its own route
+        # (/default); the bare host URL returns 404 for nix-cache-info,
+        # which made every fleet-attic lookup fail silently.
+        "https://cache.j0lab.xyz/default"
       ];
       trustedPublicKeys = [
         "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
