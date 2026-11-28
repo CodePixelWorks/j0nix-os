@@ -34,7 +34,11 @@ let
   gpuUnlockModule = pkgs.stdenv.mkDerivation {
     name = "gpu-unlock-2.0.0-${kernelPackages.kernel.version}";
     src = gpuUnlockSrc;
-    nativeBuildInputs = [ kernelPackages.kernel.dev ];
+    # pahole: the 7.3.x kernel builds with BTF enabled, and the BTF
+    # finalization step (scripts/gen-btf.sh) requires pahole on PATH --
+    # without it the module build fails with "pahole: command not found"
+    # (exit 127) at the gen-btf stage.
+    nativeBuildInputs = [ kernelPackages.kernel.dev pkgs.pahole ];
     buildPhase = ''
       make -C kernel/gpu_unlock \
         KDIR=${kernelPackages.kernel.dev}/lib/modules/${kernelPackages.kernel.modDirVersion}/build
