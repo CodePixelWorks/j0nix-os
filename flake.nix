@@ -66,7 +66,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
-      url = "git+https://github.com/danth/stylix?rev=44aafe27b8b3427201dd53c6a464c196b6a956dd";
+      url = "git+https://github.com/danth/stylix?rev=926063673683f3ed4810ae3edac4d69df7adf42a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     ags = {
