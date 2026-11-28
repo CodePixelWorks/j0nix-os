@@ -90,6 +90,12 @@ in
       substituters = cfg.substituters;
       trusted-public-keys = cfg.trustedPublicKeys;
       trusted-users = cfg.trustedUsers;
+    } // lib.optionalAttrs (settings.secrets.system ? "nix-netrc") {
+      # Root-run fetches of https:// flake inputs (private repos) read
+      # credentials from a netrc file; without it `sudo nixos-rebuild`
+      # prompts for a username. The ssh:// pins in flake.nix make this a
+      # rarely-needed fallback (SSH_AUTH_SOCK covers the normal path).
+      netrc-file = "/run/secrets/nix-netrc";
     };
 
     nix.gc = {
