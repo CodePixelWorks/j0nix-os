@@ -396,16 +396,16 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1795906924,
-        "narHash": "sha256-SG5hwEtZg0MAJlE7fiopANCAVRboaVUu0nTcOwVi8Qg=",
+        "lastModified": 1795909759,
+        "narHash": "sha256-2NWkR75uTURo4xsS4CeROV38EsQJiCwSz3CNeWOhXU0=",
         "ref": "refs/heads/main",
-        "rev": "786dca25788169bb8644a4bbc6b2d88f7ed7545f",
-        "revCount": 76,
+        "rev": "25b4e17883023d8fc425f25b261a1568ec7f867d",
+        "revCount": 79,
         "type": "git",
         "url": "ssh://git@git.j0lab.xyz/Rust/file-toolbox-mcp.git"
       },
       "original": {
-        "rev": "786dca25788169bb8644a4bbc6b2d88f7ed7545f",
+        "rev": "25b4e17883023d8fc425f25b261a1568ec7f867d",
         "type": "git",
         "url": "ssh://git@git.j0lab.xyz/Rust/file-toolbox-mcp.git"
       }
