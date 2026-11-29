@@ -193,16 +193,16 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "lastModified": 1791998421,
-        "narHash": "sha256-qbflWMTxit4xt2Aqf8Qf9VI1xRLXi2Cf/7bMLC2p0k4=",
+        "lastModified": 1795188804,
+        "narHash": "sha256-F2wifbzVy8g1QOcP8KqglwtJGIpHAos7fQT8dcfNioQ=",
         "ref": "refs/heads/main",
-        "rev": "dc022e26417460d623842675b1ee0b05360a813d",
-        "revCount": 54,
+        "rev": "1d9700d520186215d583a9d1ae58b3ca8a9fe6ff",
+        "revCount": 73,
         "type": "git",
         "url": "https://git.j0lab.xyz/Rust/bouncer.git"
       },
       "original": {
-        "rev": "dc022e26417460d623842675b1ee0b05360a813d",
+        "rev": "1d9700d520186215d583a9d1ae58b3ca8a9fe6ff",
         "type": "git",
         "url": "https://git.j0lab.xyz/Rust/bouncer.git"
       }
@@ -376,16 +376,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1794246947,
-        "narHash": "sha256-SvZmRsccm2rolF1AMXHKf8S9DFRdqgmhh0wz0Q5dyDE=",
+        "lastModified": 1795910453,
+        "narHash": "sha256-oqEXe4nBioyGPiEHjuCwyjqfVAq9zjMo4uKmnrwP0pk=",
         "ref": "refs/heads/main",
-        "rev": "e423b15658087e97b86a62af21118e48d611eb75",
-        "revCount": 140,
+        "rev": "f7080b79117e78de801ae57b06518e9f0f8d64d9",
+        "revCount": 175,
         "type": "git",
         "url": "https://git.j0lab.xyz/Rust/drone-ci-mcp.git"
       },
       "original": {
-        "rev": "e423b15658087e97b86a62af21118e48d611eb75",
+        "rev": "f7080b79117e78de801ae57b06518e9f0f8d64d9",
         "type": "git",
         "url": "https://git.j0lab.xyz/Rust/drone-ci-mcp.git"
       }
