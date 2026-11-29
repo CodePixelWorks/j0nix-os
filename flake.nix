@@ -59,7 +59,7 @@
       url = "git+ssh://git@git.j0lab.xyz/Rust/rust-analyzer-mcp.git?rev=b00bf3fe69fe9c0a5c5912fc45ca053828e72c6c";
     };
     file-toolbox-mcp = {
-      url = "git+ssh://git@git.j0lab.xyz/Rust/file-toolbox-mcp.git?rev=786dca25788169bb8644a4bbc6b2d88f7ed7545f";
+      url = "git+ssh://git@git.j0lab.xyz/Rust/file-toolbox-mcp.git?rev=25b4e17883023d8fc425f25b261a1568ec7f867d";
     };
     sops-nix = {
       url = "git+https://github.com/Mic92/sops-nix?rev=a1438ca361b05d1e70854d5495abcb34fdf6ff47";
