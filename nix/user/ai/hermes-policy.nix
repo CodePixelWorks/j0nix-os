@@ -170,6 +170,13 @@ let
     then pkgs.hermes-agent-ext
     else null;
 
+  # The package's user-plugins tree (web-donsetch, gitea, drone-ci —
+  # Agent Plugins v1 + web plugin). Same package the runtime uses.
+  hermesUserPluginsSource =
+    if (pkgs.hermes-agent-ext or null) != null
+    then "${pkgs.hermes-agent-ext}/share/hermes/user-plugins"
+    else null;
+
   # Curated-skills sync — the server-framework pattern (hermes-skills.nix
   # syncScript semantics): rsync adds/updates the package's curated skill
   # layer into $HERMES_HOME/skills/, keeps agent-created skills outside
@@ -188,6 +195,62 @@ let
       ${pkgs.rsync}/bin/rsync -a \
         --exclude index-cache/ --exclude __pycache__ \
         "$src"/ "$dst"/
+    '';
+  };
+
+  # User-plugins sync — the package ships its Agent Plugins v1 + web
+  # plugin trees under share/hermes/user-plugins/. Workstation mirror
+  # of the server hosts' ExecStartPre copy: one symlink per package
+  # plugin into $HERMES_HOME/plugins/ (auto-updates on every rebuild;
+  # hermes resolves plugin roots through the symlink). NO pruning: the
+  # plugins dir also holds agent-owned/other-source plugins
+  # (j0nix-ai-image, j0nix-donsetch), same policy as the skills sync.
+  pluginsSyncScript = pkgs.writeShellApplication {
+    name = "hermes-plugins-sync";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      src="${hermesUserPluginsSource}"
+      dst="$HOME/.hermes/plugins"
+      [ -d "$src" ] || { echo "hermes-plugins-sync: no user-plugins in the hermes package" >&2; exit 0; }
+      mkdir -p "$dst"
+      for plugin in "$src"/*; do
+          name="$(basename "$plugin")"
+          ln -sfn "$plugin" "$dst/$name"
+      done
+    '';
+  };
+
+  # MCP token upsert — the gitea/drone-ci agent plugins read
+  # GITEA_TOKEN/DRONE_TOKEN from the profile .env via the mcp.json
+  # ${VAR} interpolation (secret scope). The sops-provisioned token
+  # files (~/.config/sops-nix/secrets/, user sops-nix activation) are
+  # the source of truth; upsert the two keys into ~/.hermes/.env
+  # idempotently, preserving every other key and the file mode. A
+  # missing token file skips only its own key (server hosts use the
+  # sops.secrets token-file contract instead).
+  hermesMcpCfg = aiSettings.hermesMcp or { };
+  giteaTokenFile = "$HOME/.config/sops-nix/secrets/${hermesMcpCfg.gitea.tokenSecretName or "gitea-mcp-token"}";
+  droneTokenFile = "$HOME/.config/sops-nix/secrets/${hermesMcpCfg.droneCi.tokenSecretName or "drone-ci-mcp-token"}";
+  envSyncScript = pkgs.writeShellApplication {
+    name = "hermes-env-sync";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      env_file="$HOME/.hermes/.env"
+      mkdir -p "$(dirname "$env_file")"
+      touch "$env_file"
+      chmod 0600 "$env_file"
+      upsert() {
+          key="$1"
+          value="$2"
+          if grep -q "^''${key}=" "$env_file"; then
+              sed -i "s|^''${key}=.*|''${key}=$value|" "$env_file"
+          else
+              printf '%s=%s\n' "$key" "$value" >> "$env_file"
+          fi
+      }
+      [ -f "${giteaTokenFile}" ] && upsert GITEA_TOKEN "$(cat "${giteaTokenFile}")"
+      [ -f "${droneTokenFile}" ] && upsert DRONE_TOKEN "$(cat "${droneTokenFile}")"
+      chmod 0600 "$env_file"
     '';
   };
 in
@@ -209,6 +272,19 @@ in
     (lib.mkIf (hermesSkillsSource != null) {
       home.activation.hermesSkillsSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         ${lib.getExe skillsSyncScript}
+      '';
+    })
+    (lib.mkIf (hermesUserPluginsSource != null) {
+      home.activation.hermesPluginsSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        ${lib.getExe pluginsSyncScript}
+      '';
+    })
+    (lib.mkIf enabled {
+      home.activation.hermesEnvSync = lib.hm.dag.entryAfter [
+        "writeBoundary"
+        "hermesConfigPolicy"
+      ] ''
+        ${lib.getExe envSyncScript}
       '';
     })
   ];
