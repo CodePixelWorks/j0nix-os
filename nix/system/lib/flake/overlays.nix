@@ -7,6 +7,61 @@ let
   vscodeOverlay = inputs.nix-vscode-extensions.overlays.default;
 
   localFixesOverlay = final: prev: {
+    # NOTE: nixos-26.11 pin (2026-11-30). The 27.05-cycle workarounds
+    # (ollama-cuda nvml merge, gtksourceview4/5 + crush + fwupd +
+    # feedparser test skips, rpm output cycle) were dropped with the pin
+    # — the 26.11 branches ship versions that build from Hydra's binary
+    # cache as-is. Re-add individually only if a build actually fails.
+    # ⚠ Cache-verification must use THIS flake's pkgs flavor, not plain
+    # legacyPackages: stylix's postFixup injects a base16 stylesheet into
+    # gtksourceview4/5, so our drv never matches Hydra's cache — those
+    # packages (plus libjcat/fwupd in our closure and the rpm CMake
+    # output cycle, which only bites on local builds) rebuild locally
+    # and need the test skips below. Verified 2026-11-30 via
+    # nix derivation show diff: only diff = stylix postFixup.
+    # rpm 6.1.0: the multi-output split (out/man/dev) creates an
+    # output-reference cycle in the CMake-based build — collapse to
+    # out+man; nothing in the j0nix-os closure links against rpm
+    # headers.
+    rpm = prev.rpm.overrideAttrs (old: {
+      outputs = [ "out" "man" ];
+    });
+    # gtksourceview 4.8.4 / 5.22.0: tests abort with SIGABRT under
+    # xvfb-run in the nix sandbox (GTK/GLib environment issue).
+    gtksourceview4 = prev.gtksourceview4.overrideAttrs (old: {
+      doCheck = false;
+    });
+    gtksourceview5 = prev.gtksourceview5.overrideAttrs (old: {
+      doCheck = false;
+    });
+    # libjcat 0.2.6: jcat-self-test SIGABRTs in the nix sandbox; blocks
+    # fwupd's build as a dependency.
+    libjcat = prev.libjcat.overrideAttrs (old: {
+      doCheck = false;
+    });
+    # fwupd 2.1.10: 2/142 tests abort with SIGABRT in the nix sandbox
+    # (fwupd-client-test, fu-engine-gtypes-test).
+    fwupd = prev.fwupd.overrideAttrs (old: {
+      doCheck = false;
+    });
+    # crush 0.101.0 (also in 26.11): agent tests fail with "mkdir
+    # /tmp/crush-test/...: permission denied" in the nix sandbox (test
+    # fixture needs writable /tmp dirs) — environment issue, not a
+    # package defect.
+    crush = prev.crush.overrideAttrs (old: {
+      doCheck = false;
+    });
+    # zfs 2.4.4 (CachyOS source) picks the bash-completion install dir by
+    # VENDOR case; the sandbox resolves to the arch branch
+    # (/usr/share/bash-completion/completions) and `make install` dies with
+    # "mkdir: cannot create directory '/usr/share'". nixpkgs' postPatch only
+    # rewrites the legacy fallback branch. Force the store path via make
+    # override — command-line assignment beats the configure-derived value.
+    zfs = prev.zfs.overrideAttrs (old: {
+      makeFlags = (old.makeFlags or [ ]) ++ [
+        "bashcompletiondir=$(out)/share/bash-completion/completions"
+      ];
+    });
     j0nix-wallpapers = final.callPackage (baseDir + "/nix/system/software/pkgs/assets/j0nix-wallpapers.nix") { };
     mauiman4 = final.callPackage (baseDir + "/nix/system/software/pkgs/maui/mauiman4.nix") { };
     mauikit4 = final.callPackage (baseDir + "/nix/system/software/pkgs/maui/mauikit4.nix") { };
@@ -21,16 +76,39 @@ let
     mcp-language-server-j0nix = final.callPackage (baseDir + "/nix/system/software/pkgs/dev/mcp-language-server.nix") {
       src = inputs.mcp-language-server-src;
     };
-    gitea-mcp = final.callPackage (baseDir + "/nix/system/software/pkgs/dev/gitea-mcp.nix") { };
+    # Gitea MCP server: consumed from the curated hermes-package (private
+    # stand, 1.7.0 — matches the plugin module's contract), like
+    # drone-ci-mcp/comfy-mcp. The local pinned build (gitea-mcp.nix,
+    # gitea.com upstream) stays as fallback for the public mirror, where
+    # the private hermes input is absent.
+    gitea-mcp =
+      let
+        system = final.stdenv.hostPlatform.system;
+        pkg = ((inputs.hermes or { }).packages or { }).${system} or null;
+        hgm = if pkg != null then pkg.gitea-mcp or null else null;
+      in
+      if hgm != null then
+        hgm
+      else
+        final.callPackage (baseDir + "/nix/system/software/pkgs/dev/gitea-mcp.nix") { };
     donsetch = final.callPackage (baseDir + "/nix/system/software/pkgs/dev/donsetch.nix") { };
-    # Drone CI MCP server (Rust/drone-ci-mcp release tarballs via the
-    # flake input; same consumption as nixos-server-base).
+    # Drone CI MCP server (Rust/drone-ci-mcp): consumed from the curated
+    # hermes-package (private stand), like comfy-mcp — the hermes input
+    # carries the aws-lc-sys fix (dontCargoUseSystemLibs + cmake). The
+    # direct flake input stays as fallback for the public mirror (no
+    # private hermes input there; its own nixpkgs predates the
+    # AWS_LC_SYS_USE_SYSTEM hook force, so it builds without the fix).
+    # ai-cli.nix has no uvx fallback for drone — an assertion covers the
+    # unavailability case.
     drone-ci-mcp =
       let
         system = final.stdenv.hostPlatform.system;
-        pkg = ((inputs.drone-ci-mcp or { }).packages or { }).${system} or null;
+        pkg = ((inputs.hermes or { }).packages or { }).${system} or null;
+        dcm = if pkg != null then pkg.drone-ci-mcp or null else null;
+        ipkg = ((inputs.drone-ci-mcp or { }).packages or { }).${system} or null;
+        icm = if ipkg != null then ipkg.drone-ci-mcp or null else null;
       in
-      if pkg != null then pkg.drone-ci-mcp or null else null;
+      if dcm != null then dcm else icm;
     # ComfyUI MCP server from the curated hermes-package input (bundles
     # the comfy-cli engine). Null when the private input is absent —
     # ai-cli.nix falls back to the uvx wrapper in that case, so the
