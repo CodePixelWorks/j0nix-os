@@ -130,7 +130,8 @@ in
       themePackages = lib.mkDefault cfg.splash.themePackages;
     };
     boot.consoleLogLevel = lib.mkIf (cfg.splash.enable && cfg.splash.quietBoot) 3;
-    boot.initrd.verbose = lib.mkIf (cfg.splash.enable && cfg.splash.quietBoot) false;
+    # boot.initrd.verbose was removed upstream: scripted stage 1 is gone,
+    # systemd initrd is the only initrd (nixpkgs 2026-11).
 
     assertions = [
       {

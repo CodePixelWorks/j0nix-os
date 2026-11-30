@@ -64,12 +64,17 @@ in
         "https://cache.lantian.pub/lantian"
         # In-house attic caches (mirror of the CACHES table in the
         # Rust-MCP pipelines): mcp-pkgs (MCP package outputs pushed by
-        # the Rust repos' release builds) and fleet (shared fleet
-        # packages). Attic serves each cache under its own route; a
-        # bare-host or wrong-route URL returns 404 for nix-cache-info
-        # and every lookup fails silently (nix falls through).
+        # the Rust repos' release builds), fleet (shared fleet
+        # packages) and default (davinci-resolve-studio-patch CI — the
+        # ~4 GB DaVinci closure must never be rebuilt locally; the
+        # patch-repo pipeline builds it against the repo's nixpkgs and
+        # pushes inner + patched to this bucket). Attic serves each
+        # cache under its own route; a bare-host or wrong-route URL
+        # returns 404 for nix-cache-info and every lookup fails
+        # silently (nix falls through).
         "https://cache.j0lab.xyz/mcp-pkgs"
         "https://cache.j0lab.xyz/fleet"
+        "https://cache.j0lab.xyz/default"
       ];
       trustedPublicKeys = [
         "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
@@ -77,6 +82,8 @@ in
         # in the Rust-MCP pipelines)
         "mcp-pkgs:4ukmQiXmYrnLQG88pCvleSGT+fDMdeUjTtNSjT3Nxwk="
         "fleet:paxYbbjwD+72mViscm/YFqofdqoPMfGVX4PPVeOsIJs="
+        # default attic cache (davinci-resolve-studio-patch pipeline)
+        "default:5H4f5V5KItu2HsoWWFVZv7gl6gW8F7hmp2vbjSvzQKA="
       ];
       gc = {
         automatic = lib.mkDefault true;
