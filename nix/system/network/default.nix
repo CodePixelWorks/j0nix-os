@@ -364,7 +364,12 @@ in
       enable = true;
       openFirewall = cfg.discovery.mdns.openFirewall;
       nssmdns4 = cfg.discovery.mdns.nssmdns4;
-      allowInterfaces = lib.mkIf (cfg.discovery.mdns.allowInterfaces != [ ]) cfg.discovery.mdns.allowInterfaces;
+      # nixpkgs renamed services.avahi.allowInterfaces to the
+      # avahi.conf-based settings module — write the new one. Empty list
+      # keeps Avahi's default interface selection.
+      settings.server.allow-interfaces = lib.mkIf
+        (cfg.discovery.mdns.allowInterfaces != [ ])
+        cfg.discovery.mdns.allowInterfaces;
     };
     services.resolved.enable = resolverEnabled;
     services.resolved.settings = lib.mkIf resolverEnabled {

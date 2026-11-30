@@ -38,15 +38,26 @@ let
     # finalization step (scripts/gen-btf.sh) requires pahole on PATH --
     # without it the module build fails with "pahole: command not found"
     # (exit 127) at the gen-btf stage.
-    nativeBuildInputs = [ kernelPackages.kernel.dev pkgs.pahole ];
-    buildPhase = ''
-      make -C kernel/gpu_unlock \
-        KDIR=${kernelPackages.kernel.dev}/lib/modules/${kernelPackages.kernel.modDirVersion}/build
-    '';
-    installPhase = ''
-      mkdir -p $out/lib/modules/${kernelPackages.kernel.modDirVersion}/updates
-      cp kernel/gpu_unlock/*.ko $out/lib/modules/${kernelPackages.kernel.modDirVersion}/updates/
-    '';
+    nativeBuildInputs = kernelPackages.kernel.moduleBuildDependencies ++ [ pkgs.pahole ];
+    # nixpkgs 27.05 signs every out-of-tree module with kmodigest
+    # (cmd_sign override in commonMakeFlags) and the merged
+    # kernel-modules tree cats a per-module `<name>.ko.cer` for every
+    # module NOT listed in modules.order. A bare `make -C ... KDIR=...`
+    # neither signs nor produces the cert, and the merge then fails
+    # with `cat: updates/gpu_unlock.ko.cer`. Build exactly like the
+    # nixpkgs xpadneo package: kernelModuleMakeFlags + modules_install
+    # (which also handles the module compression, e.g. .ko.xz).
+    setSourceRoot = ''export sourceRoot=$(pwd)/source/kernel/gpu_unlock'';
+    makeFlags = kernelPackages.kernelModuleMakeFlags ++ [
+      "-C" "${kernelPackages.kernel.dev}/lib/modules/${kernelPackages.kernel.modDirVersion}/build"
+      "M=$(sourceRoot)"
+    ];
+    buildFlags = [ "modules" ];
+    installFlags = [
+      "INSTALL_MOD_PATH=${placeholder "out"}"
+      "INSTALL_MOD_DIR=updates"
+    ];
+    installTargets = [ "modules_install" ];
   };
 
   # The NVIDIA artifacts must not be buildInputs: stdenv sources every

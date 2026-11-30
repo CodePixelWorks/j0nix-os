@@ -8,7 +8,7 @@
     };
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
     nix-cachyos-kernel = {
       # `release` branch = the Hydra-built kernels that are guaranteed
@@ -18,6 +18,8 @@
       url = "github:xddxdd/nix-cachyos-kernel/release";
     };
     home-manager = {
+      # master tracks the nixpkgs 26.11 cycle (HM cuts release-26.11 only
+      # at release time; release.json: release=26.11, isReleaseBranch=false)
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
