@@ -20,7 +20,7 @@
         name = "HP-OfficeJet-5200";
         location = "LAN";
         description = "HP OfficeJet 5200 series";
-        deviceUri = "ipp://172.17.0.3/ipp/print";
+        deviceUri = "dnssd://HP%20OfficeJet%205200%20series%20%5B9EC266%5D._ipp._tcp.local/?uuid=86aba5da-79ad-5ebd-0063-ab835e1b26d9";
         # Prefer a stable direct IPP queue instead of transient dnssd-discovered queues.
         model = "everywhere";
       }
