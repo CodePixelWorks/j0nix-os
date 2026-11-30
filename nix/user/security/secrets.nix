@@ -273,7 +273,10 @@ let
           ''
         else if publicKeyFile != null then
           ''
-            cat ${lib.escapeShellArg (toString publicKeyFile)} > "$tmp_pub"
+            # writeText makes the key a real derivation input — a plain
+            # toString(source path) string-substitution dangles once the
+            # eval-time flake source copy is GC'd.
+            cat ${lib.escapeShellArg (pkgs.writeText "${targetName}.pub" (builtins.readFile publicKeyFile))} > "$tmp_pub"
           ''
         else
           ''
