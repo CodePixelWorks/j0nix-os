@@ -11,6 +11,15 @@ let
   restPort = cfg.restPort or 6333;
   grpcPort = cfg.grpcPort or 6334;
   logLevel = cfg.logLevel or "INFO";
+  # Hardened default: bind the published container ports to loopback only.
+  # The only consumer is mem0 on this host (settings.dev.ai.hermesMem0.oss
+  # qdrantUrl = http://127.0.0.1:<restPort>); a LAN/zones-facing vector
+  # store would expose embeddings and stored memories without auth.
+  loopbackOnly = cfg.loopbackOnly or true;
+  openFirewall =
+    if (cfg.openFirewall or null) != null then cfg.openFirewall else !loopbackOnly;
+  bindSpec = p: containerPort:
+    "${lib.optionalString loopbackOnly "127.0.0.1:"}${toString p}:${toString containerPort}";
 
   qdrantConfig = pkgs.writeText "qdrant-config.yaml" (
     lib.generators.toYAML { } {
@@ -35,8 +44,8 @@ lib.mkIf enabled {
     image = "qdrant/qdrant:latest";
     autoStart = true;
     ports = [
-      "${toString restPort}:6333"
-      "${toString grpcPort}:6334"
+      (bindSpec restPort 6333)
+      (bindSpec grpcPort 6334)
     ];
     volumes = [
       "${dataDir}/storage:/qdrant/storage"
