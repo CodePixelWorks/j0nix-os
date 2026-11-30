@@ -157,6 +157,9 @@ in
       {
         Policy.AutoEnable = true;
       }
+      {
+        General.ControllerMode = "dual";
+      }
       (lib.mkIf enableBluezExperimental {
         General.Experimental = true;
       })
