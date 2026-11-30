@@ -319,10 +319,18 @@ let
   }
   // {
     bar = {
-      workspaces = {
-        specialWorkspaceIcons = specialWorkspaceIcons;
-      };
+      statusIcons = [
+        { enabled = true; id = "lockStatus"; }
+        { enabled = true; id = "audio"; }
+        { enabled = true; id = "microphone"; }
+        { enabled = true; id = "kbLayout"; }
+        { enabled = true; id = "network"; }
+        { enabled = true; id = "wifi"; }
+        { enabled = true; id = "bluetooth"; }
+        { enabled = true; id = "battery"; }
+      ];
     };
+  };
   };
   seededWallpaperDirValue =
     if configuredWallpaperDir != null && configuredWallpaperDir != "" then
@@ -638,6 +646,9 @@ let
           | .bar = (.bar // {})
           | if ((.bar.statusIcons? | type) == "object") and ((.bar.statusIcons.values? | type) == "array") then
               .bar.statusIcons = .bar.statusIcons.values
+            else . end
+          | if (.bar.statusIcons? | type) == "array" then
+              .bar.statusIcons |= ( . + [{"enabled":true,"id":"network"},{"enabled":true,"id":"wifi"}] | reduce .[] as $i ([]; if (any(.[]; .id == $i.id)) then . else . + [$i] end) )
             else . end
           | .bar |= del(.status)
           | .bar.workspaces = ((.bar.workspaces // {}) | del(.perMonitorWorkspaces))
