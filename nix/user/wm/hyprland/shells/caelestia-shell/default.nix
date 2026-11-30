@@ -631,6 +631,18 @@ let
                   $defaultMaterial
                 end
             )
+          # caelestia-shell 1.0.0 schema: bar.statusIcons is a flat array
+          # ({values: [...]} was the pre-1.0.0 form); the old shape fails
+          # settings decoding entirely and falls back to the C++ defaults,
+          # which ship audio disabled.
+          | .bar = (.bar // {})
+          | if ((.bar.statusIcons? | type) == "object") and ((.bar.statusIcons.values? | type) == "array") then
+              .bar.statusIcons = .bar.statusIcons.values
+            else . end
+          | .bar |= del(.status)
+          | .bar.workspaces = ((.bar.workspaces // {}) | del(.perMonitorWorkspaces))
+          | .services = (.services // {})
+          | if ((.services.gpuType? // "") == "") then .services.gpuType = "Auto" else . end
         ' "$cfg_file" >"$tmp_file" \
           && mv -f "$tmp_file" "$cfg_file"
       }
