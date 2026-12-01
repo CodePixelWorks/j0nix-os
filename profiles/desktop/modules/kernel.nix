@@ -22,6 +22,11 @@
     kernelParams = [
       # Avoid USB runtime autosuspend glitches (audio interfaces / HID devices re-enumerating).
       "usbcore.autosuspend=-1"
+      # Intel AX200 (iwlwifi) can time out on probe (error -110) when PCIe
+      # ASPM aggressively powers down the link. Disable ASPM globally.
+      "pcie_aspm=off"
+      # Ensure Bluetooth/Wi-Fi radios are unblocked at boot instead of soft-blocked.
+      "rfkill.default_state=1"
     ];
 
     # jc42 exposes the useful DIMM temperature sensors; ee1004 only reads SPD EEPROM
