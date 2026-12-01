@@ -871,6 +871,17 @@ lib.mkIf enabled {
       message = "settings.userSettings.<name>.dev.ai.hermesMcp.opnsense.url must start with http:// or https://";
     }
     {
+      # OPNsense 26.7+ serves the REST API only under /api/*; requests to the
+      # bare path 302-redirect to the web UI and the MCP server then fails with
+      # "Failed to parse OPNsense version from firmware status". Keep the
+      # prefix in the base URL so httpx builds /api/core/... correctly.
+      assertion =
+        (!hermesOpnsenseEnabled)
+        || lib.hasSuffix "/api" hermesOpnsenseUrl
+        || lib.hasSuffix "/api/" hermesOpnsenseUrl;
+      message = "settings.userSettings.<name>.dev.ai.hermesMcp.opnsense.url must end with /api (OPNsense 26.7+ requires the API prefix)";
+    }
+    {
       assertion =
         (!hermesOpnsenseEnabled)
         || lib.hasPrefix "https://" hermesOpnsenseUrl
