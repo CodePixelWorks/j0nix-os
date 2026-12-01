@@ -20,8 +20,13 @@
         name = "HP-OfficeJet-5200";
         location = "LAN";
         description = "HP OfficeJet 5200 series";
-        deviceUri = "dnssd://HP%20OfficeJet%205200%20series%20%5B9EC266%5D._ipp._tcp.local/?uuid=86aba5da-79ad-5ebd-0063-ab835e1b26d9";
-        # Prefer a stable direct IPP queue instead of transient dnssd-discovered queues.
+        # Direct IPP over the IoT VLAN. The printer lives in VLAN_IOT
+        # (172.17.0.0/16); OPNsense allows HOME_NET -> 172.17.0.3 on the
+        # printer ports (rules "ALLOW HOME_NET to printer ...").
+        # A fixed ipp:// URI is preferred over dnssd:// because the printer
+        # does not reliably announce itself via mDNS, so a dnssd queue goes
+        # stale whenever the local Avahi cache is cold.
+        deviceUri = "ipp://172.17.0.3/ipp/print";
         model = "everywhere";
       }
     ];
