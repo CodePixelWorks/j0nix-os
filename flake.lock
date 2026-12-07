@@ -1346,16 +1346,16 @@
         "nixpkgs": "nixpkgs_8"
       },
       "locked": {
-        "lastModified": 1796599988,
-        "narHash": "sha256-PLSuBZL12za4xgkBHtQ49kaKxRrAGs/4rNcWwlFkk78=",
+        "lastModified": 1796604024,
+        "narHash": "sha256-94brSqD6Ss1oDyvD5K9t0gwMMGBPJhUfYcFGIRxQ0xs=",
         "ref": "refs/heads/main",
-        "rev": "98503297cdd6ea3cac79854139f294d69206d5d6",
-        "revCount": 184,
+        "rev": "fd26711fd71597d846604a019f88be2a31cf46a1",
+        "revCount": 189,
         "type": "git",
         "url": "ssh://git@git.j0lab.xyz/Rust/nil-mcp.git"
       },
       "original": {
-        "rev": "98503297cdd6ea3cac79854139f294d69206d5d6",
+        "rev": "fd26711fd71597d846604a019f88be2a31cf46a1",
         "type": "git",
         "url": "ssh://git@git.j0lab.xyz/Rust/nil-mcp.git"
       }
