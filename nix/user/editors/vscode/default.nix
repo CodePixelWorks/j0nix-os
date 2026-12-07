@@ -58,6 +58,34 @@ let
         ];
 
   resolveExts = set: ids: lib.concatMap (id: pick (mkExtFromId set id)) ids;
+
+  # VS Code's settings.json is written by the *application* (settings UI,
+  # extensions such as Kilo Code) — so this module may only ever ADD missing
+  # defaults, never replace the file. A replacement seeding step (heredoc, or
+  # `rm -f` on the Home-Manager symlink plus `cat >`) destroys everything the
+  # app wrote on every activation and drops the theme/fonts that only the store
+  # copy carries; that is how a settings file ends up reset on every boot with
+  # a trail of `*.backup-<timestamp>` files behind it.
+  #
+  # settings-merge.py merges JSONC-tolerantly, keeps every existing key, is a
+  # byte-identical no-op on repeat runs, converts a leftover store symlink into
+  # a real app-writable file (keeping the store content) and refuses to write
+  # if a merge would drop a key.
+  settingsMerge = pkgs.runCommandLocal "vscode-settings-merge" {
+    nativeBuildInputs = [ pkgs.python3 ];
+  } ''
+    # The merge contract is proven in this build: a merge that drops a key, a
+    # rewrite on a no-op run, or a symlink conversion that loses the store
+    # content fails the build here instead of destroying someone's settings.
+    python3 ${./settings-merge.py} --selftest
+
+    mkdir -p $out/bin
+    printf '#!%s\nexec %s %s "$@"\n' \
+      ${pkgs.runtimeShell} ${pkgs.python3}/bin/python ${./settings-merge.py} \
+      > $out/bin/vscode-settings-merge
+    chmod +x $out/bin/vscode-settings-merge
+  '';
+
 in {
   programs.vscode = {
     enable = true;
@@ -68,96 +96,48 @@ in {
         ++ resolveExts marketplace marketplaceIds
         ++ lib.optionals (kiloCodeEnabled && kiloCodeExtension != null) [ kiloCodeExtension ]
         ++ lib.optionals (codex.enabled && codex.vscodeEnable && codex.vscodeExtension != null) [ codex.vscodeExtension ];
+      # Stylix auto-enables its vscode target, which fills userSettings with the
+      # theme/font keys — that turns settings.json into a store symlink and makes
+      # it impossible for the editor (or an extension) to persist anything.
+      # The generated theme *extension* stays (that is what the target installs
+      # besides the settings), the settings file stays app-owned.
+      userSettings = lib.mkForce { };
     };
   };
 
-  # Seed VSCode settings once so the file stays writable in the UI.
+  # Merge the declarative defaults into the app-owned settings file.
+  # Idempotent: after the first run this prints "nothing to add" and touches
+  # nothing, so a rebuild never rewrites the file behind a running editor.
   home.activation.vscodeSeedUserSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     for settings_file in \
       "$HOME/.config/Code/User/settings.json" \
       "$HOME/.config/VSCodium/User/settings.json" \
       "$HOME/.config/code-server/User/settings.json"
     do
-      if [ -L "$settings_file" ]; then
-        $DRY_RUN_CMD rm -f "$settings_file"
-      fi
-
-      if [ ! -e "$settings_file" ]; then
-        $DRY_RUN_CMD mkdir -p "$(dirname "$settings_file")"
-        $DRY_RUN_CMD cat >"$settings_file" <<'EOF'
-${builtins.toJSON seededUserSettings}
-EOF
-        $DRY_RUN_CMD chmod 644 "$settings_file"
-      else
-        SETTINGS_FILE="$settings_file" SEEDED_SETTINGS_FILE="${seededUserSettingsFile}" \
-          $DRY_RUN_CMD ${pkgs.python3}/bin/python <<'PY'
-import json
-import os
-import pathlib
-import re
-import sys
-
-path = pathlib.Path(os.environ["SETTINGS_FILE"])
-seeded = json.loads(pathlib.Path(os.environ["SEEDED_SETTINGS_FILE"]).read_text())
-raw = path.read_text(encoding="utf-8-sig")
-
-def strip_jsonc(text: str) -> str:
-    out = []
-    i = 0
-    in_string = False
-    escaped = False
-    while i < len(text):
-        ch = text[i]
-        nxt = text[i + 1] if i + 1 < len(text) else ""
-        if in_string:
-            out.append(ch)
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == "\"":
-                in_string = False
-            i += 1
-            continue
-        if ch == "\"":
-            in_string = True
-            out.append(ch)
-            i += 1
-            continue
-        if ch == "/" and nxt == "/":
-            i += 2
-            while i < len(text) and text[i] != "\n":
-                i += 1
-            continue
-        if ch == "/" and nxt == "*":
-            i += 2
-            while i + 1 < len(text) and not (text[i] == "*" and text[i + 1] == "/"):
-                i += 1
-            i += 2
-            continue
-        out.append(ch)
-        i += 1
-    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
-
-try:
-    current = json.loads(strip_jsonc(raw)) if raw.strip() else {}
-except json.JSONDecodeError as exc:
-    print(f"warning: skipping VSCode settings merge for {path}: {exc}", file=sys.stderr)
-    raise SystemExit(0)
-changed = False
-for key, value in seeded.items():
-    if key not in current:
-        current[key] = value
-        changed = True
-
-if changed:
-    path.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n")
-PY
-      fi
+      $DRY_RUN_CMD ${settingsMerge} "$settings_file" "${seededUserSettingsFile}"
     done
   '';
 
   assertions = [
+    # Guard against the class of bug this module exists to prevent: a
+    # Home-Manager-managed symlink at the settings path plus the merge
+    # activation above means linkGeneration replaces the file (moving the app's
+    # content to *.backup-<timestamp>) on every boot and every switch. Pick one
+    # owner — the application.
+    {
+      assertion =
+        !(builtins.any
+          (name: builtins.match ".*/(Code|VSCodium|code-server)/User/settings\\.json" name != null)
+          (builtins.attrNames config.home.file));
+      message = ''
+        vscode: the User settings.json must stay app-writable, but something declares it
+        as a home.file (a programs.vscode userSettings definition such as the auto-enabled
+        stylix vscode target, or an xdg.configFile). Managed symlink + the settings merge
+        activation = every app-written setting is wiped on each activation and boot.
+        Keep the theme extension, drop the settings definition
+        (see nix/user/editors/vscode/default.nix).
+      '';
+    }
     {
       assertion = (!codex.enabled) || (!codex.vscodeEnable) || codex.vscodeExtension != null;
       message = "Codex VSCode integration is enabled, but the OpenAI VSCode extension is unavailable in nix-vscode-extensions.";
