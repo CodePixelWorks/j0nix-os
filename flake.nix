@@ -55,7 +55,7 @@
     # (fs ops/search/patch/git/code analysis). Consumed by ai-cli.nix as
     # hermes mcp_servers entries.
     nil-mcp = {
-      url = "git+ssh://git@git.j0lab.xyz/Rust/nil-mcp.git?rev=7d3df99c9eacfdaf2c09b3fb8733fe94af6b05ae";
+      url = "git+ssh://git@git.j0lab.xyz/Rust/nil-mcp.git?rev=98503297cdd6ea3cac79854139f294d69206d5d6";
     };
     rust-analyzer-mcp = {
       url = "git+ssh://git@git.j0lab.xyz/Rust/rust-analyzer-mcp.git?rev=b00bf3fe69fe9c0a5c5912fc45ca053828e72c6c";
