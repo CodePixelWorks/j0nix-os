@@ -331,7 +331,6 @@ let
       ];
     };
   };
-  };
   seededWallpaperDirValue =
     if configuredWallpaperDir != null && configuredWallpaperDir != "" then
       configuredWallpaperDir
