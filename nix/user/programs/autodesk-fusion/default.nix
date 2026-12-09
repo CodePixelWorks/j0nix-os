@@ -81,6 +81,89 @@ let
     zenity
   ];
 
+  # Proton runner: a prebuilt release artifact of the same project. Every Fusion
+  # prefix links its system32 DLLs into
+  # <steam>/compatibilitytools.d/<runner>/files/lib/wine/x86_64-windows, so that
+  # absolute path has to exist even when the prefix itself lives on another disk.
+  # Fetching it here turns a wiped compatibilitytools.d into a repair from the
+  # store instead of the installer's 15-120 minute source rebuild.
+  protonRunnerVersion = cfg.protonRunnerVersion or "1";
+  protonRunnerUrl =
+    cfg.protonRunnerUrl or
+      "https://github.com/Lolig4/Autodesk-Fusion-360-for-Linux/releases/download/Version_${protonRunnerVersion}/${protonVersion}.tar.xz";
+  protonRunnerHash = cfg.protonRunnerHash or "sha256-pHjry2DDp83K+x5d8+7D4F+MA5QKgjpaTjxNRm3xNFo=";
+  protonRunnerArchive = pkgs.fetchurl {
+    url = protonRunnerUrl;
+    hash = protonRunnerHash;
+  };
+
+  protonRunner =
+    pkgs.runCommand "autodesk-fusion-proton-runner-${protonVersion}" {
+      nativeBuildInputs = [
+        pkgs.gnutar
+        pkgs.xz
+      ];
+    } ''
+      mkdir -p $out
+      tar -xf ${protonRunnerArchive} -C $out --strip-components=1
+      # Fail the build instead of the start when the archive layout drifts.
+      test -x $out/proton
+      test -f $out/files/lib/wine/x86_64-windows/kernel32.dll
+    '';
+
+  # Keeps <steam>/compatibilitytools.d/<runner> present. The launcher calls it so
+  # a start heals itself, the Home Manager activation calls it so a switch does
+  # too. An existing runner is never overwritten: the installer may have built a
+  # newer one.
+  ensureRunnerScript = pkgs.writeShellApplication {
+    name = "autodesk-fusion-ensure-runner";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      set -eu
+      runner_name=${lib.escapeShellArg protonVersion}
+      runner_version=${lib.escapeShellArg protonRunnerVersion}
+      quiet="''${1-}"
+
+      steam_dir=""
+      for candidate in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" "$HOME/.steam/debian-installation"; do
+        if [ -d "$candidate" ]; then
+          steam_dir="$candidate"
+          break
+        fi
+      done
+      if [ -z "$steam_dir" ]; then
+        echo "error: no Steam user directory found; start Steam once so it creates one." >&2
+        exit 1
+      fi
+
+      target="$steam_dir/compatibilitytools.d/$runner_name"
+      if [ -x "$target/proton" ]; then
+        exit 0
+      fi
+
+      if [ -z "$quiet" ]; then
+        echo "Restoring the $runner_name compatibility tool from the Nix store..."
+      fi
+      mkdir -p "$steam_dir/compatibilitytools.d"
+      rm -rf "$target.part"
+      cp -a ${protonRunner} "$target.part"
+      chmod -R u+w "$target.part"
+      printf 'runner=%s\nversion=%s\ninstalled=%s\n' "$runner_name" "$runner_version" "$(date +%F)" \
+        > "$target.part/fusion-runner.conf"
+      rm -rf "$target"
+      mv "$target.part" "$target"
+      if [ -z "$quiet" ]; then
+        echo "Restored: $target"
+      fi
+    '';
+  };
+
+  # Injected into every Proton launch path (launcher, login handler, renderer):
+  # a wiped compatibilitytools.d must heal instead of failing the start.
+  ensureRunnerCall = ''
+    autodesk-fusion-ensure-runner --quiet || true
+  '';
+
   commonShell = ''
     # shellcheck disable=SC2016
     raw_install_dir=${lib.escapeShellArg installDir}
@@ -158,6 +241,7 @@ let
           exec "$fusion_wine_dir/wine" "$target" "$@"
           ;;
         *)
+          ${ensureRunnerCall}
           steam_dir=""
           for candidate in \
             "$HOME/.local/share/Steam" \
@@ -301,7 +385,7 @@ let
 
   rendererScript = pkgs.writeShellApplication {
     name = "autodesk-fusion-renderer";
-    runtimeInputs = runtimePackages;
+    runtimeInputs = runtimePackages ++ lib.optional (installerMode == "proton") ensureRunnerScript;
     text = ''
       set -eu
       ${commonShell}
@@ -587,7 +671,7 @@ EOF
   };
   launcherScript = pkgs.writeShellApplication {
     name = "autodesk-fusion";
-    runtimeInputs = runtimePackages;
+    runtimeInputs = runtimePackages ++ lib.optional (installerMode == "proton") ensureRunnerScript;
     text = ''
       saved_wayland_display="''${WAYLAND_DISPLAY-}"
       set -eu
@@ -692,6 +776,7 @@ EOF
           fi
 
           unset LD_LIBRARY_PATH
+          ${ensureRunnerCall}
           steam_dir=""
           for candidate in \
             "$HOME/.local/share/Steam" \
@@ -787,7 +872,7 @@ EOF
 
   identityScript = pkgs.writeShellApplication {
     name = "autodesk-fusion-adskidmgr";
-    runtimeInputs = runtimePackages;
+    runtimeInputs = runtimePackages ++ lib.optional (installerMode == "proton") ensureRunnerScript;
     text = ''
       saved_wayland_display="''${WAYLAND_DISPLAY-}"
       set -eu
@@ -823,6 +908,7 @@ EOF
           echo "error: AdskIdentityManager.exe was not found in the active Fusion prefix." >&2
           exit 1
         fi
+        ${ensureRunnerCall}
         steam_dir=""
         for candidate in \
           "$HOME/.local/share/Steam" \
@@ -1028,7 +1114,7 @@ EOF
           if [ "$proton_found" -eq 1 ]; then
             ok "Active Proton runner exists: $active_runner"
           else
-            fail "Active Proton runner is missing: $active_runner"
+            fail "Active Proton runner is missing: $active_runner (repair: autodesk-fusion-ensure-runner)"
           fi
           ;;
       esac
@@ -1083,6 +1169,29 @@ lib.mkIf enabled {
     ${pkgs.desktop-file-utils}/bin/update-desktop-database "$applications_dir" 2>/dev/null || true
   '';
 
+  # Steam's compatibilitytools.d is user state that a reinstall or cleanup can
+  # wipe; every Fusion prefix links its system32 DLLs into the runner, so its
+  # absence silently kills the install. Re-assert the Nix-managed copy on every
+  # switch (a no-op while it is intact).
+  home.activation.autodeskFusionRunner =
+    lib.mkIf (installerMode == "proton")
+      (lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        ${ensureRunnerScript}/bin/autodesk-fusion-ensure-runner --quiet || true
+      '');
+
+  # A relocation that predates the installDir option left a hand-made symlink at
+  # the old default path. Drop it once installDir points elsewhere, but only when
+  # it is exactly that transitional link (never a real installation).
+  home.activation.autodeskFusionLegacyInstallLink =
+    lib.mkIf (installDir != "$HOME/.local/share/Autodesk-Unofficial")
+      (lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        legacy_link="$HOME/.local/share/Autodesk-Unofficial"
+        if [ -L "$legacy_link" ] && [ "$(readlink "$legacy_link")" = ${lib.escapeShellArg installDir} ]; then
+          echo "Removing the transitional install-dir symlink $legacy_link"
+          rm -f "$legacy_link"
+        fi
+      '');
+
   j0nix.user.software.packages = [
     launcherScript
     installerScript
@@ -1091,6 +1200,7 @@ lib.mkIf enabled {
     identityScript
     killScript
     rendererScript
+    ensureRunnerScript
   ];
 
   xdg.dataFile = {
