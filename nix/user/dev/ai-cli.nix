@@ -281,6 +281,13 @@ let
   hermesNextDevtoolsPackage = hermesMcpPackageFromHermes "next-devtools-mcp";
   hermesNextDevtoolsCfg = hermesMcpCfg.next-devtools or { };
   hermesNextDevtoolsEnabled = hermesEnabled && (hermesNextDevtoolsCfg.enable or false) && hermesNextDevtoolsPackage != null;
+  # Awwwards design-inspiration MCP (search / design DNA / motion
+  # evidence / rebuild verification). Package ships in the curated
+  # hermes-package (pkgs/awwwards-mcp.nix); profile trims the tool
+  # surface (full 42 | core 14 | v2 15).
+  hermesAwwwardsCfg = hermesMcpCfg.awwwards or { };
+  hermesAwwwardsPackage = hermesMcpPackageFromHermes "awwwards-mcp";
+  hermesAwwwardsEnabled = hermesEnabled && (hermesAwwwardsCfg.enable or false) && hermesAwwwardsPackage != null;
   # Hindsight memory MCP — url-only plugin (no package needed): the
   # j0lab tailnet Hindsight API (document/interaction recall, second
   # memory bank next to mem0).
@@ -464,6 +471,14 @@ let
                   package = hermesNextDevtoolsPackage;
                 };
               })
+              // (lib'.optionalAttrs hermesAwwwardsEnabled {
+                awwwards = {
+                  enable = true;
+                  package = hermesAwwwardsPackage;
+                  profile = hermesAwwwardsCfg.profile or "full";
+                  atlas = hermesAwwwardsCfg.atlas or false;
+                };
+              })
               // (lib'.optionalAttrs hermesHindsightEnabled {
                 hindsight = {
                   enable = true;
@@ -559,7 +574,7 @@ let
       # Remove managed servers that are no longer desired so disabling a
       # hermesMcp block in settings actually removes the config entry.
       for name in list(servers.keys()):
-          if name in ("gitea", "donsetch", "opnsense", "comfy", "drone-ci", "aidex", "nil", "rust-analyzer", "file-toolbox", "next-devtools", "hindsight") and name not in desired_servers:
+          if name in ("gitea", "donsetch", "opnsense", "comfy", "drone-ci", "aidex", "nil", "rust-analyzer", "file-toolbox", "next-devtools", "awwwards", "hindsight") and name not in desired_servers:
               del servers[name]
               changed = True
 
@@ -707,6 +722,7 @@ lib.mkIf enabled {
     || hermesOpnsenseEnabled
     || hermesImageEnabled
     || hermesAidexEnabled
+    || hermesAwwwardsEnabled
   ) (
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       $DRY_RUN_CMD ${hermesMcpSync}/bin/hermes-mcp-sync
