@@ -17,6 +17,7 @@ The source of truth is `settings.nix`:
 ```nix
 settings.programs.autodeskFusion = {
   enable = true;
+  installDir = "/mnt/LinuxData/Software/Autodesk-Unofficial";
   installerMode = "proton";
   protonVersion = "cachyos-wineland-11.0-Fusion";
   installerSha256 = "...";
@@ -27,6 +28,36 @@ settings.programs.autodeskFusion = {
 
 Implementation: `nix/user/programs/autodesk-fusion/default.nix`. Window rules: `nix/user/wm/hyprland/config/window-rules.nix`. NixOS `nix-ld` supplies the required i686 loader at `/lib/ld-linux.so.2`.
 
+## Storage layout
+
+The payload (≈15 GB of prefix plus installers) lives on the data disk, not on the
+system SSD. `installDir` is the single source of truth: the launcher, the
+installer, the repair and the doctor all derive their paths from it. Do **not**
+hand-link `$HOME/.local/share/Autodesk-Unofficial` to it — a leftover symlink
+only hides a wrong `installDir` and breaks once the target moves again. The
+activation removes such a transitional link when `installDir` points elsewhere
+and the link is exactly that target.
+
+A second directory is *not* relocatable: Steam's `compatibilitytools.d`. Every
+Fusion prefix links its ~600 `system32` DLLs into
+`<steam>/compatibilitytools.d/<runner>/files/lib/wine/x86_64-windows`, so that
+absolute path has to exist. Steam reinstallations and cleanups empty it and
+silently kill the prefix.
+
+The runner is therefore Nix-managed:
+
+- `pkgs.fetchurl` pins the project's prebuilt release archive
+  (`Version_<n>/<runner>.tar.xz`, `protonRunnerHash`), so no 15–120 minute
+  source rebuild is needed.
+- `autodesk-fusion-ensure-runner` copies it into
+  `<steam>/compatibilitytools.d/<runner>` when `<runner>/proton` is missing and
+  writes the `fusion-runner.conf` the update check reads. An existing runner is
+  never overwritten.
+- The launcher, the login handler and the renderer call it before they resolve
+  the runner, and the Home Manager activation calls it on every switch — a start
+  and a rebuild both heal a wiped `compatibilitytools.d`.
+- The doctor reports a missing runner with the repair command.
+
 ## Fresh installation
 
 1. Apply the NixOS configuration.
@@ -35,7 +66,7 @@ Implementation: `nix/user/programs/autodesk-fusion/default.nix`. Window rules: `
    sudo nixos-rebuild switch --flake .#Jonas-PC
    ```
 
-2. Ensure Steam is installed and has initialized its user directory. The Lolig4 installer obtains the named compatibility tool in Steam's `compatibilitytools.d` when necessary.
+2. Ensure Steam is installed and has initialized its user directory. The Lolig4 installer obtains the named compatibility tool in Steam's `compatibilitytools.d` when necessary; the Nix-managed copy covers the case where that directory was wiped.
 
 3. Create a clean parallel prefix.
 
@@ -77,6 +108,7 @@ Save work, then use:
 
 ```bash
 autodesk-fusion-kill
+autodesk-fusion-ensure-runner   # restores a wiped Steam compatibilitytools.d
 autodesk-fusion-repair
 autodesk-fusion-doctor
 ```
