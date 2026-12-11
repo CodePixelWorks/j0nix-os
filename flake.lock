@@ -218,11 +218,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794549950,
-        "narHash": "sha256-CwnkJOnUNZB2jQGz5824L0myBtvmc98OyrwJvZgcT5s=",
+        "lastModified": 1796345152,
+        "narHash": "sha256-G82B+S4Tqrxworsyf7jsQ+u5hI2uB1PREour62bvDvE=",
         "owner": "caelestia-dots",
         "repo": "cli",
-        "rev": "9ab901f592917454da396ea012c50dd2c3f37003",
+        "rev": "13f59548956ab4c5b725ea88601b57b77464defb",
         "type": "github"
       },
       "original": {
@@ -242,11 +242,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794549950,
-        "narHash": "sha256-CwnkJOnUNZB2jQGz5824L0myBtvmc98OyrwJvZgcT5s=",
+        "lastModified": 1796345152,
+        "narHash": "sha256-G82B+S4Tqrxworsyf7jsQ+u5hI2uB1PREour62bvDvE=",
         "owner": "caelestia-dots",
         "repo": "cli",
-        "rev": "9ab901f592917454da396ea012c50dd2c3f37003",
+        "rev": "13f59548956ab4c5b725ea88601b57b77464defb",
         "type": "github"
       },
       "original": {
@@ -267,16 +267,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1794717543,
-        "narHash": "sha256-oBo1EfvEKqF6UZh+6hT6YTwu+qrloQeX/a22JUehCV4=",
+        "lastModified": 1797008240,
+        "narHash": "sha256-r1ao0M34xQpuSgrqPLvzhqduxmkD8cSwWwKNgHe1Ink=",
         "ref": "refs/heads/main",
-        "rev": "e72df8eb687246aa6c6ec6daa631073b374e5215",
-        "revCount": 2725,
+        "rev": "df1bf2a5d204d636461ab0cb6d399f49b39c139f",
+        "revCount": 2751,
         "type": "git",
         "url": "https://github.com/caelestia-dots/shell"
       },
       "original": {
-        "rev": "e72df8eb687246aa6c6ec6daa631073b374e5215",
+        "rev": "df1bf2a5d204d636461ab0cb6d399f49b39c139f",
         "type": "git",
         "url": "https://github.com/caelestia-dots/shell"
       }
@@ -293,11 +293,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794717543,
-        "narHash": "sha256-oBo1EfvEKqF6UZh+6hT6YTwu+qrloQeX/a22JUehCV4=",
+        "lastModified": 1797008240,
+        "narHash": "sha256-r1ao0M34xQpuSgrqPLvzhqduxmkD8cSwWwKNgHe1Ink=",
         "owner": "caelestia-dots",
         "repo": "shell",
-        "rev": "e72df8eb687246aa6c6ec6daa631073b374e5215",
+        "rev": "df1bf2a5d204d636461ab0cb6d399f49b39c139f",
         "type": "github"
       },
       "original": {

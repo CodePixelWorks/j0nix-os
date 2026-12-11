@@ -100,7 +100,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     caelestia-shell = {
-      url = "git+https://github.com/caelestia-dots/shell?rev=e72df8eb687246aa6c6ec6daa631073b374e5215";
+      url = "git+https://github.com/caelestia-dots/shell?rev=df1bf2a5d204d636461ab0cb6d399f49b39c139f";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.quickshell.follows = "quickshell-stable";
     };

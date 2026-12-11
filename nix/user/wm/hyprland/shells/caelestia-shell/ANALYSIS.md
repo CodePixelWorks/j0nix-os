@@ -1,10 +1,11 @@
 # Caelestia Shell Analysis
 
 ## Source Snapshot
-- Flake input: `inputs.caelestia-shell` (`github:caelestia-dots/shell`)
-- Locked rev: `71f291f79bf7c35ad7db2c0061efc80cf768426a`
-- CLI source: `inputs.caelestia-cli` (`github:caelestia-dots/cli`, rev `a6defd292136ac3a52fb0d39f045a0882dda6354`)
-- Quickshell source: `git+https://git.outfoxxed.me/outfoxxed/quickshell` (rev `dacfa9de829ac7cb173825f593236bf2c21f637e`)
+- Flake input: `inputs.caelestia-shell` / `inputs.caelestia-shell-dev` (`github:caelestia-dots/shell`)
+- Locked rev: `df1bf2a5d204d636461ab0cb6d399f49b39c139f` (`git describe`: `v2.5.0-89-gdf1bf2a5`, 2026-12-11)
+- Package version: derived from that rev (`unstable-df1bf2a5`) — upstream's `nix/default.nix` hardcodes `1.0.0` since 2025-08
+- CLI source: `inputs.caelestia-cli` (`github:caelestia-dots/cli`, rev `13f59548956ab4c5b725ea88601b57b77464defb`)
+- Quickshell source: `github:quickshell-mirror/quickshell?ref=v0.3.2` via `quickshell-stable` (rev `4f508be500de`)
 
 ## Integration Contract In j0nix-os
 - Module: `user/wm/hyprland/shells/caelestia-shell/default.nix`
