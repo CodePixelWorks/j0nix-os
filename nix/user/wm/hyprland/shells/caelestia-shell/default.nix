@@ -115,7 +115,7 @@ let
     && (builtins.hasAttr pkgs.stdenv.hostPlatform.system selectedInput.packages);
   packageSet =
     if hasSystemPackages then selectedInput.packages.${pkgs.stdenv.hostPlatform.system} else { };
-  caelestiaShellPkg =
+  upstreamCaelestiaShellPkg =
     if packageSet ? default then
       packageSet.default
     else if packageSet ? caelestia-shell then
@@ -124,6 +124,57 @@ let
       packageSet.with-cli
     else
       null;
+  # Upstream's nix/default.nix has said `version = "1.0.0"` since the 1.0.0
+  # release (2025-08) and never bumps it, so every build claims 1.0.0 - the
+  # store path does, and the C++ plugin bakes that string into CUtils.version,
+  # which the Nexus "About" page shows. Label the package from the pinned
+  # revision instead (same convention as the quickshell override above). The
+  # cmake project VERSION stays upstream's numeric literal (CMake rejects a
+  # non-numeric version); only the baked CAELESTIA_VERSION string is patched.
+  caelestiaShellVersion =
+    if hasInput && (selectedInput ? rev) then
+      "unstable-${builtins.substring 0 8 selectedInput.rev}"
+    else
+      null;
+  bakedVersionPatch = ''
+    substituteInPlace plugin/src/Caelestia/CMakeLists.txt \
+      --replace-fail 'CAELESTIA_VERSION="''${VERSION}"' \
+      'CAELESTIA_VERSION="${caelestiaShellVersion}"'
+  '';
+  # Upstream binds the network popout's view to the wired link
+  # (modules/bar/popouts/Content.qml: `Nmcli.activeEthernet ? "ethernet" :
+  # "wireless"`) and offers no way to switch views inside the popout. On a
+  # machine that sits on a cable the popout therefore only ever shows the
+  # ethernet section and the Wi-Fi selection never appears. Prefer the wireless
+  # view whenever Wi-Fi is enabled. --replace-fail turns the patch into a hard
+  # build error as soon as upstream renames the binding, so it cannot rot
+  # silently into a no-op.
+  caelestiaShellPkg =
+    if upstreamCaelestiaShellPkg == null then
+      null
+    else
+      let
+        versionedPlugin = upstreamCaelestiaShellPkg.plugin.overrideAttrs (old: {
+          version = caelestiaShellVersion;
+          __intentionallyOverridingVersion = true;
+          postPatch = (old.postPatch or "") + bakedVersionPatch;
+        });
+      in
+      upstreamCaelestiaShellPkg.overrideAttrs (old: {
+        version = caelestiaShellVersion;
+        __intentionallyOverridingVersion = true;
+        postPatch = (old.postPatch or "") + bakedVersionPatch + ''
+          substituteInPlace modules/bar/popouts/Content.qml \
+            --replace-fail 'view: Nmcli.activeEthernet ? "ethernet" : "wireless"' \
+            'view: Nmcli.wifiEnabled ? "wireless" : "ethernet"'
+        '';
+        buildInputs = map (
+          dep: if dep == upstreamCaelestiaShellPkg.plugin then versionedPlugin else dep
+        ) (old.buildInputs or [ ]);
+        passthru = (old.passthru or { }) // {
+          plugin = versionedPlugin;
+        };
+      });
   caelestiaCliInput =
     if hasInput && (selectedInput ? inputs) && (selectedInput.inputs ? caelestia-cli) then
       selectedInput.inputs.caelestia-cli
@@ -325,7 +376,6 @@ let
         { enabled = true; id = "microphone"; }
         { enabled = true; id = "kbLayout"; }
         { enabled = true; id = "network"; }
-        { enabled = true; id = "wifi"; }
         { enabled = true; id = "bluetooth"; }
         { enabled = true; id = "battery"; }
       ];
@@ -647,7 +697,15 @@ let
               .bar.statusIcons = .bar.statusIcons.values
             else . end
           | if (.bar.statusIcons? | type) == "array" then
-              .bar.statusIcons |= ( . + [{"enabled":true,"id":"network"},{"enabled":true,"id":"wifi"}] | reduce .[] as $i ([]; if (any(.[]; .id == $i.id)) then . else . + [$i] end) )
+              # 1.0.0 knows no "wifi" status icon (valid ids: lockStatus, audio,
+              # microphone, kbLayout, network, bluetooth, battery); a leftover
+              # entry renders nothing but still reserves a slot. Drop it and
+              # make sure the "network" icon - the one that opens the Wi-Fi/
+              # ethernet popout - exists.
+              .bar.statusIcons |= (
+                (map(select(.id != "wifi")) + [{"enabled":true,"id":"network"}])
+                | reduce .[] as $i ([]; if (any(.[]; .id == $i.id)) then . else . + [$i] end)
+              )
             else . end
           | .bar |= del(.status)
           | .bar.workspaces = ((.bar.workspaces // {}) | del(.perMonitorWorkspaces))
