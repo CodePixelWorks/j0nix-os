@@ -71,6 +71,11 @@ let
   # byte-identical no-op on repeat runs, converts a leftover store symlink into
   # a real app-writable file (keeping the store content) and refuses to write
   # if a merge would drop a key.
+  # The wrapper is deliberately a single store *file*, not `$out/bin/<name>`:
+  # the activation below interpolates it as a command, so a directory output
+  # would fail with "Is a directory" (exit 126) and abort the whole
+  # home-manager generation. Emitting the script itself makes that class of
+  # mistake impossible.
   settingsMerge = pkgs.runCommandLocal "vscode-settings-merge" {
     nativeBuildInputs = [ pkgs.python3 ];
   } ''
@@ -79,11 +84,10 @@ let
     # content fails the build here instead of destroying someone's settings.
     python3 ${./settings-merge.py} --selftest
 
-    mkdir -p $out/bin
     printf '#!%s\nexec %s %s "$@"\n' \
       ${pkgs.runtimeShell} ${pkgs.python3}/bin/python ${./settings-merge.py} \
-      > $out/bin/vscode-settings-merge
-    chmod +x $out/bin/vscode-settings-merge
+      > $out
+    chmod +x $out
   '';
 
 in {
