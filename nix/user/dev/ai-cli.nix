@@ -156,7 +156,11 @@ let
   hermesDonsetchCfg = hermesMcpCfg.donsetch or { };
   # The donsetch web_search/web_extract backends are provided by the
   # web-donsetch plugin shipped with the curated hermes-package (see
-  # flake.nix hermes input) — auto-discovered from ~/.hermes/plugins/.
+  # flake.nix hermes input), synced into ~/.hermes/plugins/.
+  # It is NOT auto-enabled: a plugin only registers its provider when its
+  # name sits in `plugins.enabled` in config.yaml. That list is handled by
+  # hermes-mcp-sync (see hermesRequiredPlugins), because the retired
+  # `j0nix-donsetch` name is pruned from the same list there.
   # We deliberately do NOT register a second donsetch MCP server here:
   # that would expose a parallel `mcp__donsetch__*` tool surface on top
   # of the built-in web tools that already route to donsetch via the
@@ -166,6 +170,12 @@ let
   hermesDonsetchEnabled = false;
   hermesDonsetchPreferred = false;
   hermesDonsetchSupervised = hermesDonsetchCfg.supervised or true;
+  # Plugins that must be present in `plugins.enabled`. Without them the
+  # configured `web.backend` has no registered provider and every
+  # web_search/web_extract fails with "no registered web search provider
+  # has that name". hermes-mcp-sync appends them and fails the activation
+  # if one is still missing afterwards.
+  hermesRequiredPlugins = [ "web-donsetch" ];
   # ── hermesMcp settings reads (kept; consumed by the plugin eval) ─
   hermesOpnsenseCfg = hermesMcpCfg.opnsense or { };
   hermesOpnsenseEnabled = hermesEnabled && (hermesOpnsenseCfg.enable or false);
@@ -548,6 +558,7 @@ let
 
       HERMES_CONFIG_FILE="$config_file" \
         HERMES_MANAGED_SERVERS=${lib.escapeShellArg (builtins.toJSON hermesRenderedServers)} \
+        HERMES_REQUIRED_PLUGINS=${lib.escapeShellArg (builtins.toJSON hermesRequiredPlugins)} \
         ${hermesMcpSyncPython}/bin/python <<'PY'
       import json
       import os
@@ -584,28 +595,108 @@ let
       enabled_plugins = plugins.get("enabled") or []
       if "j0nix-donsetch" in enabled_plugins:
           enabled_plugins.remove("j0nix-donsetch")
-          if enabled_plugins:
+          changed = True
+
+      # Enable the plugins the configured web backend depends on. Pruning the
+      # retired name without adding its replacement left `web.backend:
+      # donsetch` pointing at a provider that never registered, so every
+      # web_search failed with "no registered web search provider".
+      required_plugins = json.loads(os.environ.get("HERMES_REQUIRED_PLUGINS") or "[]")
+      for name in required_plugins:
+          if name not in enabled_plugins:
+              enabled_plugins.append(name)
+              changed = True
+
+      if enabled_plugins:
+          if plugins.get("enabled") != enabled_plugins:
               plugins["enabled"] = enabled_plugins
-          else:
-              del plugins["enabled"]
+              changed = True
+          config["plugins"] = plugins
+      else:
+          plugins.pop("enabled", None)
           if plugins:
               config["plugins"] = plugins
           else:
-              del config["plugins"]
-          changed = True
+              config.pop("plugins", None)
 
-      if not changed:
-          raise SystemExit(0)
+      if changed:
+          path.parent.mkdir(parents=True, exist_ok=True)
+          with tempfile.NamedTemporaryFile(
+              mode="w", encoding="utf-8", dir=path.parent, delete=False
+          ) as handle:
+              yaml.safe_dump(config, handle, sort_keys=False, allow_unicode=True)
+              temporary_path = Path(handle.name)
+          temporary_path.chmod(mode)
+          temporary_path.replace(path)
 
-      path.parent.mkdir(parents=True, exist_ok=True)
-      with tempfile.NamedTemporaryFile(
-          mode="w", encoding="utf-8", dir=path.parent, delete=False
-      ) as handle:
-          yaml.safe_dump(config, handle, sort_keys=False, allow_unicode=True)
-          temporary_path = Path(handle.name)
-      temporary_path.chmod(mode)
-      temporary_path.replace(path)
+      # Verify the required plugins really landed — an activation that leaves
+      # hermes without a web search provider must fail loudly, not silently.
+      final = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+      final_enabled = (final.get("plugins") or {}).get("enabled") or []
+      missing = [name for name in required_plugins if name not in final_enabled]
+      if missing:
+          raise SystemExit(
+              "hermes-mcp-sync: required plugins missing from plugins.enabled: "
+              + ", ".join(missing)
+          )
       PY
+    '';
+  };
+  # Behavioural guard for the plugins.enabled handling above: renaming a
+  # package plugin (j0nix-donsetch -> web-donsetch) once retired the old
+  # name without adding the new one, which left `web.backend: donsetch`
+  # without a registered provider and broke every web_search. The check
+  # runs in the activation so a regression cannot reach a switched system.
+  hermesMcpSyncSelftest = pkgs.writeShellApplication {
+    name = "hermes-mcp-sync-selftest";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.gawk
+    ];
+    text = ''
+      sync=${lib.getExe hermesMcpSync}
+      root="$(mktemp -d)"
+      trap 'rm -rf "$root"' EXIT
+
+      fail() {
+        echo "hermes-mcp-sync-selftest: $*" >&2
+        exit 1
+      }
+      plugins_of() {
+        awk '/^plugins:/{p=1;next} p&&/^[^ ]/{p=0} p&&/^[[:space:]]+- /{gsub(/^[[:space:]]+- /,"");printf "%s,",$0}' "$1" | sed 's/,$//'
+      }
+
+      # 1: retired plugin name out, required plugin in
+      mkdir -p "$root/a/.hermes"
+      printf 'plugins:\n  enabled:\n    - j0nix-donsetch\n    - gitea\n' > "$root/a/.hermes/config.yaml"
+      HOME="$root/a" "$sync"
+      got="$(plugins_of "$root/a/.hermes/config.yaml")"
+      [ "$got" = "gitea,web-donsetch" ] || fail "case 1: plugins.enabled = '$got', want 'gitea,web-donsetch'"
+
+      # 2: idempotent — a second run must not rewrite the file
+      before="$(sha256sum "$root/a/.hermes/config.yaml" | cut -d' ' -f1)"
+      HOME="$root/a" "$sync"
+      after="$(sha256sum "$root/a/.hermes/config.yaml" | cut -d' ' -f1)"
+      [ "$after" = "$before" ] || fail "case 2: second run rewrote config.yaml"
+
+      # 3: config without a plugins block gets one, foreign keys survive
+      mkdir -p "$root/b/.hermes"
+      printf 'model:\n  default: x\n' > "$root/b/.hermes/config.yaml"
+      HOME="$root/b" "$sync"
+      got="$(plugins_of "$root/b/.hermes/config.yaml")"
+      [ "$got" = "web-donsetch" ] || fail "case 3: plugins.enabled = '$got', want 'web-donsetch'"
+      grep -q 'default: x' "$root/b/.hermes/config.yaml" || fail "case 3: foreign config keys were dropped"
+
+      # 4: retired managed mcp_servers entry is still pruned
+      mkdir -p "$root/c/.hermes"
+      printf 'mcp_servers:\n  donsetch:\n    command: /bin/false\n' > "$root/c/.hermes/config.yaml"
+      HOME="$root/c" "$sync"
+      if grep -qE '^  donsetch:' "$root/c/.hermes/config.yaml"; then
+        fail "case 4: managed mcp_servers entry 'donsetch' survived"
+      fi
+
+      echo "hermes-mcp-sync-selftest: 4/4 ok (required plugins enabled, idempotent, foreign keys kept, mcp prune)"
     '';
   };
   codexMcpSync = pkgs.writeShellApplication {
@@ -717,7 +808,8 @@ lib.mkIf enabled {
   '';
 
   home.activation.hermesMcpSync = lib.mkIf (
-    hermesGiteaEnabled
+    hermesRequiredPlugins != [ ]
+    || hermesGiteaEnabled
     || hermesDroneEnabled
     || hermesOpnsenseEnabled
     || hermesImageEnabled
@@ -725,6 +817,7 @@ lib.mkIf enabled {
     || hermesAwwwardsEnabled
   ) (
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      $DRY_RUN_CMD ${hermesMcpSyncSelftest}/bin/hermes-mcp-sync-selftest
       $DRY_RUN_CMD ${hermesMcpSync}/bin/hermes-mcp-sync
     ''
   );
