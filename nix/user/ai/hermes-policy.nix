@@ -54,6 +54,11 @@ let
           secrets = cfg.secrets or { };
           secretSources = cfg.secretSources or { };
           externalEnv = cfg.externalEnv or [ ];
+          # Union leaf (package-side): names appended to plugins.enabled.
+          # A plugin registers its provider only when its name is listed
+          # there, so the web backend and its plugin must be declared
+          # together — see settings.dev.ai.hermesConfig.plugins.
+          plugins.enable = cfg.plugins.enable or [ ];
         };
       }
     ];
