@@ -79,6 +79,7 @@ let
     util-linux
     qt6.qttools
     zenity
+    libnotify
   ];
 
   # Proton runner: a prebuilt release artifact of the same project. Every Fusion
@@ -678,16 +679,35 @@ EOF
       ${commonShell}
       ${cleanInheritedQtEnvironment}
 
+      # A desktop launch has no terminal (Terminal=false): an error that is
+      # only echoed to stderr is invisible and the icon appears to do nothing.
+      # Mirror every failure into a desktop notification (Hyprland's own
+      # notification, falling back to notify-send).
+      fusion_notify_error() {
+        if [ -t 2 ]; then return 0; fi
+        if [ -n "''${J0NIX_FUSION_NO_NOTIFY:-}" ]; then return 0; fi
+        if command -v hyprctl >/dev/null 2>&1 \
+          && hyprctl notify -1 10000 "rgb(ff5555)" "$1" >/dev/null 2>&1; then
+          return 0
+        fi
+        if command -v notify-send >/dev/null 2>&1; then
+          notify-send -u critical -a "Autodesk Fusion" "Autodesk Fusion: $1" \
+            >/dev/null 2>&1 || true
+        fi
+        return 0
+      }
+      export -f fusion_notify_error 2>/dev/null || true
+
       active_prefix_name="$(cat "$install_dir/logs/active_fusion.log" 2>/dev/null || true)"
       if [ -z "$active_prefix_name" ]; then
-        echo "error: no active Fusion prefix is configured in $install_dir." >&2
+        { echo "error: no active Fusion prefix is configured in $install_dir." >&2; fusion_notify_error "error: no active Fusion prefix is configured in $install_dir."; }
         echo "Run: autodesk-fusion-install" >&2
         exit 1
       fi
 
       prefix_config="$install_dir/logs/$active_prefix_name/prefix.config"
       if [ ! -r "$prefix_config" ]; then
-        echo "error: Fusion prefix configuration is missing: $prefix_config" >&2
+        { echo "error: Fusion prefix configuration is missing: $prefix_config" >&2; fusion_notify_error "error: Fusion prefix configuration is missing: $prefix_config"; }
         echo "Run: autodesk-fusion-repair" >&2
         exit 1
       fi
@@ -697,14 +717,14 @@ EOF
       fusion_wine="$(sed -n '4p' "$prefix_config")"
       fusion_wineserver="$(sed -n '5p' "$prefix_config")"
       if [ ! -d "$wine_pfx" ]; then
-        echo "error: Fusion's active prefix is incomplete." >&2
+        { echo "error: Fusion's active prefix is incomplete." >&2; fusion_notify_error "error: Fusion's active prefix is incomplete."; }
         echo "Run: autodesk-fusion-repair" >&2
         exit 1
       fi
 
       fusion_exe="$(find "$wine_pfx" -type f -name Fusion360.exe -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)"
       if [ -z "$fusion_exe" ]; then
-        echo "error: Fusion360.exe was not found in the active prefix." >&2
+        { echo "error: Fusion360.exe was not found in the active prefix." >&2; fusion_notify_error "error: Fusion360.exe was not found in the active prefix."; }
         echo "Run: autodesk-fusion-repair" >&2
         exit 1
       fi
@@ -715,7 +735,7 @@ EOF
       case "$runner_mode" in
         --fusion-wine|--wine)
           if [ ! -x "$fusion_wine" ] || [ ! -x "$fusion_wineserver" ]; then
-            echo "error: Fusion's managed Wine runner is incomplete." >&2
+            { echo "error: Fusion's managed Wine runner is incomplete." >&2; fusion_notify_error "error: Fusion's managed Wine runner is incomplete."; }
             echo "Run: autodesk-fusion-repair" >&2
             exit 1
           fi
@@ -760,7 +780,7 @@ EOF
           # A Proton runner is launched through its proton script, not its
           # wine binary. Restore the Wayland socket cleared for legacy Wine.
           if [ -z "$saved_wayland_display" ]; then
-            echo "error: CachyOS WineWayland Proton requires a Wayland session." >&2
+            { echo "error: CachyOS WineWayland Proton requires a Wayland session." >&2; fusion_notify_error "error: CachyOS WineWayland Proton requires a Wayland session."; }
             exit 1
           fi
           export WAYLAND_DISPLAY="$saved_wayland_display"
@@ -789,14 +809,14 @@ EOF
             fi
           done
           if [ -z "$steam_dir" ]; then
-            echo "error: Proton runner '$runner_mode' is not installed in Steam compatibilitytools.d." >&2
+            { echo "error: Proton runner '$runner_mode' is not installed in Steam compatibilitytools.d." >&2; fusion_notify_error "error: Proton runner '$runner_mode' is not installed in Steam compatibilitytools.d."; }
             echo "Run: autodesk-fusion-repair" >&2
             exit 1
           fi
           proton_dir="$steam_dir/compatibilitytools.d/$runner_mode"
           identity_exe="$(find "$wine_pfx" -type f -name AdskIdentityManager.exe -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)"
           if [ -z "$identity_exe" ]; then
-            echo "error: AdskIdentityManager.exe was not found in the active Fusion prefix." >&2
+            { echo "error: AdskIdentityManager.exe was not found in the active Fusion prefix." >&2; fusion_notify_error "error: AdskIdentityManager.exe was not found in the active Fusion prefix."; }
             exit 1
           fi
 
@@ -832,7 +852,7 @@ EOF
             identity_ready=0
             while [ "$identity_attempt" -lt 150 ]; do
               if ! kill -0 "$identity_pid" 2>/dev/null; then
-                echo "error: Autodesk Identity Manager exited before its SSO server became ready." >&2
+                { echo "error: Autodesk Identity Manager exited before its SSO server became ready." >&2; fusion_notify_error "error: Autodesk Identity Manager exited before its SSO server became ready."; }
                 exit 1
               fi
               if [ -f "$identity_log" ]; then
@@ -849,7 +869,7 @@ EOF
               sleep 0.2
             done
             if [ "$identity_ready" -ne 1 ]; then
-              echo "error: Autodesk Identity Manager did not publish its SSO server within 30 seconds." >&2
+              { echo "error: Autodesk Identity Manager did not publish its SSO server within 30 seconds." >&2; fusion_notify_error "error: Autodesk Identity Manager did not publish its SSO server within 30 seconds."; }
               exit 1
             fi
             echo "Autodesk Identity Manager SSO server is ready; starting Fusion."
@@ -869,6 +889,32 @@ EOF
       esac
     '';
   };
+
+  # Guard: the launcher runs from a desktop entry (Terminal=false). Every error
+  # path must therefore notify, or the icon silently does nothing when a prefix,
+  # runner or SSO server is missing. Build-time check, fails closed.
+  checkNotifyCoverage = pkgs.runCommandLocal "autodesk-fusion-notify-coverage" {
+    nativeBuildInputs = [ pkgs.python3 ];
+  } ''
+    python3 ${./check-notify-coverage.py} ${lib.getExe launcherScript} > $out
+  '';
+
+  # Repair stale launchers written by the upstream Wine installer. They hardcode
+  # a WINEPREFIX that disappears once the install directory moves; Wine then
+  # boots an empty prefix, cannot find the .lnk and exits without any message.
+  # Shipped as a self-testing store file: the selftest runs in the builder, so a
+  # regression fails the build instead of a user's switch.
+  pruneLaunchersScript = pkgs.runCommandLocal "autodesk-fusion-prune-launchers" {
+    nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused ];
+  } ''
+    bash ${./prune-stale-launchers.sh} --selftest >&2
+    {
+      printf '#!%s\n' ${pkgs.bash}/bin/bash
+      printf 'PATH=%s\n' "${lib.makeBinPath [ pkgs.bash pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused ]}"
+      cat ${./prune-stale-launchers.sh}
+    } > $out
+    chmod +x $out
+  '';
 
   identityScript = pkgs.writeShellApplication {
     name = "autodesk-fusion-adskidmgr";
@@ -1258,6 +1304,22 @@ lib.mkIf enabled {
       WantedBy = [ "graphical-session.target" ];
     };
   };
+
+  # The upstream installer writes shortcuts that hardcode a WINEPREFIX and its
+  # own helper path. Both disappear when the installation directory moves, and
+  # because those entries run with Terminal=false Wine fails silently: it boots
+  # an empty prefix, cannot find the .lnk and exits, so the icon "does nothing".
+  # Repair on every switch: stale entries on the desktop are relinked to the
+  # managed entry, ones in the application menu are quarantined.
+  home.activation.autodeskFusionPruneLaunchers = lib.mkIf enabled (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      # Build-time gates. Both store paths are referenced only so the switch
+      # cannot activate a generation whose self-test or notification-coverage
+      # guard failed to build.
+      : ${checkNotifyCoverage} ${pruneLaunchersScript}
+      ${pruneLaunchersScript} || true
+    ''
+  );
 
   assertions = [
     {
