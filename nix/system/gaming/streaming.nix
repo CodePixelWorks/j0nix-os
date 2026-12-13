@@ -78,25 +78,6 @@ let
           scale = output.scale or 1;
         })
         profileUnifiedOutputs;
-  sunshineUsesWaylandCapture =
-    sunshineDisplayTargetEnabled
-    && (
-      if sunshineDisplayTargetIsHeadless then
-        (
-          sunshineDisplayTargetCapture == null
-          || builtins.elem sunshineDisplayTargetCapture [
-            "wlr"
-            "wl"
-            "wayland"
-          ]
-        )
-      else
-        builtins.elem sunshineDisplayTargetCapture [
-          "wlr"
-          "wl"
-          "wayland"
-        ]
-    );
   # Privileged wrapper whenever capSysAdmin is opted in: KMS capture needs
   # CAP_SYS_ADMIN for DRM access; EGL high-priority render contexts need
   # CAP_SYS_NICE in every capture mode.  Both live in the wrapper below.

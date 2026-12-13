@@ -1,4 +1,3 @@
-{ lib }:
 let
   validDisplayManagers = [ "greetd" "sddm" "gdm" ];
   validGreetdGreeters = [ "tuigreet" "regreet" "qmlgreet" "dms-greeter" ];

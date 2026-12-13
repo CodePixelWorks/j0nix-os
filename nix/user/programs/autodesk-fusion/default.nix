@@ -219,54 +219,6 @@ let
     unset XDG_BACKEND
   '';
 
-  runFusionTarget = ''
-    run_fusion_target() {
-      target="$1"
-      shift
-
-      wine_mode="$(sed -n '4p' "$install_dir/logs/wineprefixes.log" 2>/dev/null || true)"
-      case "$wine_mode" in
-        ""|Wine)
-          export WINEPREFIX="$prefix_dir"
-          exec wine "$target" "$@"
-          ;;
-        Wine-fix)
-          fusion_wine_dir="$HOME/fusion-wine-build/bin"
-          if [ ! -x "$fusion_wine_dir/wine" ]; then
-            echo "error: Fusion's patched Wine runtime is missing: $fusion_wine_dir/wine" >&2
-            echo "Run: autodesk-fusion-repair" >&2
-            exit 1
-          fi
-          export WINEPREFIX="$prefix_dir"
-          export WINESERVER="$fusion_wine_dir/wineserver"
-          exec "$fusion_wine_dir/wine" "$target" "$@"
-          ;;
-        *)
-          ${ensureRunnerCall}
-          steam_dir=""
-          for candidate in \
-            "$HOME/.local/share/Steam" \
-            "$HOME/.steam/steam" \
-            "$HOME/.steam/root" \
-            "$HOME/.steam/debian-installation"; do
-            if [ -x "$candidate/compatibilitytools.d/$wine_mode/proton" ]; then
-              steam_dir="$candidate"
-              break
-            fi
-          done
-          if [ -z "$steam_dir" ]; then
-            echo "error: Fusion's Proton runtime '$wine_mode' was not found in Steam compatibilitytools.d." >&2
-            echo "Install that compatibility tool in Steam, then run autodesk-fusion-repair." >&2
-            exit 1
-          fi
-          export STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam_dir"
-          export STEAM_COMPAT_DATA_PATH="$install_dir/protonprefix"
-          exec "$steam_dir/compatibilitytools.d/$wine_mode/proton" run "$target" "$@"
-          ;;
-      esac
-    }
-  '';
-
   protectedInstallerEnv = ''
     guard_bin="$(mktemp -d)"
     cleanup_guard() {
@@ -366,22 +318,6 @@ let
     chmod +x "$install_dir/bin/adskidmgr-opener.sh"
     update-desktop-database "$applications_dir" 2>/dev/null || true
     xdg-mime default autodesk-fusion-adskidmgr.desktop x-scheme-handler/adskidmgr 2>/dev/null || true
-  '';
-
-  applyGpuBackendPolicy = ''
-    configured_gpu_backend=${lib.escapeShellArg gpuBackend}
-    case "$configured_gpu_backend" in
-      auto)
-        ;;
-      DXVK|OpenGL)
-        sed -i \
-          -e "/^[[:space:]]*check_gpu_driver$/a\\
-            GPU_DRIVER=\"$configured_gpu_backend\"" \
-          -e "/^[[:space:]]*GPU_DRIVER=\"$configured_gpu_backend\"$/a\\
-            echo \"j0nix: forced Autodesk Fusion GPU backend: $configured_gpu_backend\"" \
-          "$installer"
-        ;;
-    esac
   '';
 
   rendererScript = pkgs.writeShellApplication {

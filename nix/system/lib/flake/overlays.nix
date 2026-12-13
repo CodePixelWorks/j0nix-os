@@ -23,32 +23,32 @@ let
     # output-reference cycle in the CMake-based build — collapse to
     # out+man; nothing in the j0nix-os closure links against rpm
     # headers.
-    rpm = prev.rpm.overrideAttrs (old: {
+    rpm = prev.rpm.overrideAttrs (_old: {
       outputs = [ "out" "man" ];
     });
     # gtksourceview 4.8.4 / 5.22.0: tests abort with SIGABRT under
     # xvfb-run in the nix sandbox (GTK/GLib environment issue).
-    gtksourceview4 = prev.gtksourceview4.overrideAttrs (old: {
+    gtksourceview4 = prev.gtksourceview4.overrideAttrs (_old: {
       doCheck = false;
     });
-    gtksourceview5 = prev.gtksourceview5.overrideAttrs (old: {
+    gtksourceview5 = prev.gtksourceview5.overrideAttrs (_old: {
       doCheck = false;
     });
     # libjcat 0.2.6: jcat-self-test SIGABRTs in the nix sandbox; blocks
     # fwupd's build as a dependency.
-    libjcat = prev.libjcat.overrideAttrs (old: {
+    libjcat = prev.libjcat.overrideAttrs (_old: {
       doCheck = false;
     });
     # fwupd 2.1.10: 2/142 tests abort with SIGABRT in the nix sandbox
     # (fwupd-client-test, fu-engine-gtypes-test).
-    fwupd = prev.fwupd.overrideAttrs (old: {
+    fwupd = prev.fwupd.overrideAttrs (_old: {
       doCheck = false;
     });
     # crush 0.101.0 (also in 26.11): agent tests fail with "mkdir
     # /tmp/crush-test/...: permission denied" in the nix sandbox (test
     # fixture needs writable /tmp dirs) — environment issue, not a
     # package defect.
-    crush = prev.crush.overrideAttrs (old: {
+    crush = prev.crush.overrideAttrs (_old: {
       doCheck = false;
     });
     # zfs 2.4.4 (CachyOS source) picks the bash-completion install dir by
@@ -125,7 +125,7 @@ let
     # 2.0.40 (Jul 2026, last-modified verified). Re-extract the AppImage
     # with the bumped version and keep nixpkgs' whole packaging
     # (wrapper, bundled Javas, desktop items) via overrideAttrs.
-    gdlauncher-carbon = prev.gdlauncher-carbon.overrideAttrs (old: {
+    gdlauncher-carbon = prev.gdlauncher-carbon.overrideAttrs (_old: {
       version = "2.0.40";
       src = final.appimageTools.extract {
         pname = "gdlauncher-carbon";
@@ -205,7 +205,7 @@ let
         };
       }
     else
-      final: prev: { };
+      _final: _prev: { };
 in
 {
   inherit vscodeOverlay localFixesOverlay resolveOverlay;

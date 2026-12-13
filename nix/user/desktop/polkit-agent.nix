@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 {
   j0nix.user.software.packages = [ pkgs.hyprpolkitagent ];
 

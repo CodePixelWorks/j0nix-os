@@ -31,7 +31,6 @@ let
   mountAliasOf = share: share.mountAlias or (shareNameOf share);
   mountPathOf = share: "${mountRoot}/${mountAliasOf share}";
   cacheDirOf = share: "${cacheHome}/rclone/smb/${shareNameOf share}";
-  runtimeConfigPathOf = share: "$XDG_RUNTIME_DIR/rclone-smb-${shareNameOf share}.conf";
 
   rcloneConfigScript = share:
     let
@@ -120,7 +119,6 @@ let
     let
       mountPath = mountPathOf share;
       cacheDir = cacheDirOf share;
-      shareName = shareNameOf share;
     in
     ''
       set -eu
@@ -160,7 +158,6 @@ let
   unmountScriptFor = share:
     let
       mountPath = mountPathOf share;
-      configPath = runtimeConfigPathOf share;
     in
     ''
       set -eu

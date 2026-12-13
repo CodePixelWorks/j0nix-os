@@ -119,7 +119,7 @@ let
   validMcpLspLanguages = lib.all (lang: builtins.elem lang supportedMcpLspLanguages) mcpLspLanguages;
 
   mkLspWrapper =
-    language: spec:
+    _language: spec:
     pkgs.writeShellApplication {
       name = spec.wrapperName;
       runtimeInputs = spec.runtimeInputs;

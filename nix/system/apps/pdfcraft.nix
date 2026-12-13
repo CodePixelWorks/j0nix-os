@@ -7,7 +7,7 @@
 # The module form (inputs.artcraft.nixosModules.default) installs EVERY
 # app + links /usr/share/fonts; we only want pdfcraft, so the package is
 # installed directly and the font-dir requirement is handled here.
-{ config, lib, pkgs, inputs, ... }:
+{ lib, pkgs, inputs, ... }:
 let
   artcraftPkgs = inputs.artcraft.packages.${pkgs.stdenv.hostPlatform.system};
 in

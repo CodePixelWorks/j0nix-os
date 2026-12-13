@@ -4,7 +4,7 @@ let
   users = builtins.attrNames (settings.userSettings or { });
   hasUsers = users != [ ];
   primaryUser = if hasUsers then builtins.head users else "root";
-  dm = import ./display-manager/contract.nix { inherit lib; };
+  dm = import ./display-manager/contract.nix;
   greetdVariants = import ./display-manager/greetd/variants.nix { inherit lib pkgs settings; };
   selectedDisplayManager = dm.resolveDisplayManager settings;
   useGreetd = selectedDisplayManager == "greetd";

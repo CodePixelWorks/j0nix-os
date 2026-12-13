@@ -109,21 +109,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.quickshell.follows = "quickshell-dev";
     };
-    hyprland = {
-      url = "git+https://github.com/hyprwm/Hyprland?ref=refs/tags/v0.55.4&submodules=1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     nixvim = {
       url = "git+https://github.com/nix-community/nixvim?rev=5980a626794486abad69fca7667f9c11dfbc3bd7";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-    hyprland-plugins = {
-      url = "git+https://github.com/hyprwm/hyprland-plugins?rev=d2427d4d15b36df40468f5a58bbd67cdba19835d";
-      inputs.hyprland.follows = "hyprland";
-    };
-    hypr-dynamic-cursors = {
-      url = "git+https://github.com/VirtCode/hypr-dynamic-cursors?rev=2a8d0b735328d874a78ca93b2f201649f712a74a";
-      inputs.hyprland.follows = "hyprland";
     };
     hyprkcs = {
       url = "git+https://github.com/kosa12/hyprKCS?rev=6319243ebf8da4b8456f49d36f07b5c24e032548";

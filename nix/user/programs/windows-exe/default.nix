@@ -11,7 +11,6 @@ let
   removeWarningPopup = cfg.removeWarningPopup or true;
   yamlFormat = pkgs.formats.yaml { };
   fallbackBottleRunner = "soda-9.0-1";
-  desiredBottleRunner = if preferredRunner != null then preferredRunner else fallbackBottleRunner;
   bottleEnvironmentLabel =
     if bottleEnvironment == "application" then "Application"
     else if bottleEnvironment == "gaming" then "Gaming"

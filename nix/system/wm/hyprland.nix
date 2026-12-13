@@ -6,7 +6,7 @@
   ...
 }:
 let
-  dm = import ./display-manager/contract.nix { inherit lib; };
+  dm = import ./display-manager/contract.nix;
   resolveEnabledWms = import ../lib/enabled-wms.nix { inherit lib; };
   greetdVariants = import ./display-manager/greetd/variants.nix { inherit lib pkgs settings; };
   users = builtins.attrNames (settings.userSettings or { });

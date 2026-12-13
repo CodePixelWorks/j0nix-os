@@ -7,7 +7,6 @@
   sessionEnv,
   startupCommands,
   managedMonitorLines,
-  hyprctlExec,
   useUWSM,
 }:
 let

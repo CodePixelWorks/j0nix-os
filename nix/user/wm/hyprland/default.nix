@@ -105,7 +105,6 @@ let
     ;
   keybindDiag = import ./config/keybind-diagnostics.nix {
     inherit
-      lib
       pkgs
       app2unitExec
       uwsmExec
@@ -393,7 +392,6 @@ let
       settings
       hyprlandKeybinds
       sessionEnv
-      hyprctlExec
       useUWSM
       ;
     profileDetails = filteredProfileDetails;

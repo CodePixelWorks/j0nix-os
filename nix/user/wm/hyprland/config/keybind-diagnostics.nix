@@ -1,5 +1,4 @@
 {
-  lib,
   pkgs,
   hyprlandDebug,
   app2unitExec,

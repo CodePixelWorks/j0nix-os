@@ -41,16 +41,6 @@ let
   effectiveStartMinimized = startMinimized && !(workspaceEnable && workspaceMode == "special-workspace") && !minimizerEnabled;
 
   databasePath = cfg.databasePath or null;
-  databaseBasename =
-    if hasValue databasePath then
-      builtins.baseNameOf databasePath
-    else
-      "";
-  databaseTitleHint =
-    if databaseBasename != "" then
-      lib.removeSuffix ".kdbx" databaseBasename
-    else
-      "";
   keyFileSecretName = cfg.keyFileSecretName or null;
   keyFileTargetName = cfg.keyFileTargetName or "startup.key";
 

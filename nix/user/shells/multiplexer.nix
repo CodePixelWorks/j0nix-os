@@ -1,4 +1,4 @@
-{ config, lib, pkgs, settings, ... }:
+{ lib, pkgs, settings, ... }:
 let
   cfg = settings.terminalMultiplexer or { };
   enabled = cfg.enable or false;

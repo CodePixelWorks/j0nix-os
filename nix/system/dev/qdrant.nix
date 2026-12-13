@@ -16,8 +16,6 @@ let
   # qdrantUrl = http://127.0.0.1:<restPort>); a LAN/zones-facing vector
   # store would expose embeddings and stored memories without auth.
   loopbackOnly = cfg.loopbackOnly or true;
-  openFirewall =
-    if (cfg.openFirewall or null) != null then cfg.openFirewall else !loopbackOnly;
   bindSpec = p: containerPort:
     "${lib.optionalString loopbackOnly "127.0.0.1:"}${toString p}:${toString containerPort}";
 

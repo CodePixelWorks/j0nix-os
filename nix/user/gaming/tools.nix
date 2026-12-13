@@ -331,7 +331,6 @@ EOF
   # Time hack (libfaketime LD_PRELOAD)
   # ===========================================================================
   timeHack = gaming.timeHack or { };
-  timeHackEnabled = timeHack.enable or false;
   timeHackDefaultOffset = timeHack.defaultOffset or "+4h";
 
   fakeTimeWrapper = pkgs.writeShellScriptBin "game-time-fake" ''

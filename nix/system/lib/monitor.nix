@@ -5,7 +5,7 @@ let
   # ------------------------------------------------------------------------
   # Sub-module shape for a single output.  Reuse in option declarations.
   # ------------------------------------------------------------------------
-  monitorSubmodule = { name, ... }: {
+  monitorSubmodule = { ... }: {
     options = {
       output = mkOption {
         type = types.str;

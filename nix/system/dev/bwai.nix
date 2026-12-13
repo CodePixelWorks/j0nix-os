@@ -393,7 +393,6 @@ in
                   # home_block tmpfs (bwrap applies args in order) — the agent
                   # can reach the running gpg-agent, but private-keys-v1.d/ and
                   # everything else in .gnupg stays hidden.
-                  sshSock = "/run/user-ssh-agents/${userName}.sock";
                   # gpg shim: place the shim at a path that shadows the real gpg.
                   # The sandbox binds /etc read-only (gpg lives there via the user
                   # profile), so we bind the shim binary read-only OVER the real

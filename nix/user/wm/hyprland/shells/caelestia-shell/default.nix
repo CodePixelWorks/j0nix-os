@@ -249,26 +249,6 @@ let
   keepassWorkspaceName = keepassWorkspaceCfg.name or "passwords";
   keepassSpecialWorkspaceEnabled =
     keepassEnabled && keepassWorkspaceEnable && keepassWorkspaceMode == "special-workspace";
-  specialWorkspaceIcons = [
-    {
-      name = "discord";
-      icon = "forum";
-    }
-    {
-      name = "media";
-      icon = "music_note";
-    }
-    {
-      name = "sysmon";
-      icon = "monitoring";
-    }
-  ]
-  ++ lib.optionals keepassSpecialWorkspaceEnabled [
-    {
-      name = keepassWorkspaceName;
-      icon = "password";
-    }
-  ];
   preferredTerminal = settings.preferredTerminal or "kitty";
   materialIconFontDefault = "Material Symbols Rounded";
   materialIconFontAllowed = [

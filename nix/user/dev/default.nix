@@ -54,41 +54,11 @@ let
       "gcr-ssh-agent.service"
   ) sshAgentSockets;
   sshSessionAgentSocket = if sshAgentProvider == "openssh" then "ssh-agent" else "gcr/ssh";
-  keyringCfg = sshCfg.keyring or { };
-  keyringEnabled = keyringCfg.enable or false;
   userSecretsCfg = ((settings.secrets or { }).user or { });
   deployedSshKeys = userSecretsCfg.sshKeys or { };
   sshKeysWithPassphrases = lib.filterAttrs (
     _: spec: (spec.passphraseKey or null) != null
   ) deployedSshKeys;
-  supportedSshProfileKeys = [
-    "match"
-    "port"
-    "forwardAgent"
-    "forwardX11"
-    "forwardX11Trusted"
-    "identityAgent"
-    "serverAliveInterval"
-    "serverAliveCountMax"
-    "sendEnv"
-    "setEnv"
-    "compression"
-    "checkHostIP"
-    "proxyCommand"
-    "proxyJump"
-    "addKeysToAgent"
-    "hashKnownHosts"
-    "userKnownHostsFile"
-    "controlMaster"
-    "controlPath"
-    "controlPersist"
-    "certificateFile"
-    "addressFamily"
-    "kexAlgorithms"
-    "localForwards"
-    "remoteForwards"
-    "dynamicForwards"
-  ];
   deployedIdentityPathFor =
     keyName:
     if !(builtins.hasAttr keyName deployedSshKeys) then

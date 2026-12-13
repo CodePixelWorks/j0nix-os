@@ -1,14 +1,8 @@
 {
   lib,
-  pkgs,
-  settings,
-  inputs,
   ...
 }:
 with lib;
-let
-  cfg = settings;
-in
 {
   imports = [
     ./aagl.nix
