@@ -46,3 +46,8 @@ echo ">>> all host and home configurations evaluated"
 # breaks the mirror, never this pipeline's own eval.
 echo ">>> private inputs absent (public mirror)"
 "$(dirname "$0")/ci-public-inputs-check.sh"
+
+# The two sanitizers (tree export, history rewrite) keep separate literals;
+# drift there means a private input URL ships to GitHub. Compare them.
+echo ">>> public strip lists agree"
+"$(dirname "$0")/ci-public-strip-check.sh"

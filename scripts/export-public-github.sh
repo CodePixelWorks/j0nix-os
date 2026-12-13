@@ -10,6 +10,12 @@ output_dir="${1:?usage: export-public-github.sh OUTPUT_DIR}"
 repo_root="$(git rev-parse --show-toplevel)"
 tmp_dir="$(mktemp -d)"
 
+# The strip lists live in one place: scripts/lib/public-strip.sh. They used to
+# be duplicated here and in publish-public-github.sh, and drifted — this
+# export kept the SSH-credentialed hermes + drone-ci-mcp inputs.
+# shellcheck disable=SC1091  # resolved at runtime from $repo_root
+. "$repo_root/scripts/lib/public-strip.sh"
+
 cleanup() { rm -rf "$tmp_dir"; }
 trap cleanup EXIT INT TERM
 
@@ -32,35 +38,32 @@ done
 # ---------------------------------------------------------------------------
 # 2. Strip secrets and host-specific data.
 # ---------------------------------------------------------------------------
-remove_paths=(
-  ".sops.yaml"
-  "settings.nix"
-  "profiles/desktop/details.nix"
-  "profiles/desktop/hardware-configuration.nix"
-)
+remove_paths=("${PUBLIC_STRIP_PATHS[@]}")
 for path in "${remove_paths[@]}"; do
   rm -f "$tmp_dir/$path"
 done
 
-if [ -d "$tmp_dir/secrets/hosts" ]; then
-  find "$tmp_dir/secrets/hosts" -mindepth 1 -maxdepth 1 -type f ! -name '*.example' -delete
-fi
-if [ -d "$tmp_dir/secrets/users" ]; then
-  find "$tmp_dir/secrets/users" -mindepth 1 -maxdepth 1 -type f ! -name '*.example' -delete
-fi
-rm -rf "$tmp_dir/secrets/identity"
-rm -rf "$tmp_dir/secrets/.backups"
+for dir in "${PUBLIC_STRIP_EXAMPLE_DIRS[@]}"; do
+  if [ -d "$tmp_dir/$dir" ]; then
+    find "$tmp_dir/$dir" -mindepth 1 -maxdepth 1 -type f ! -name '*.example' -delete
+  fi
+done
+for tree in "${PUBLIC_STRIP_TREES[@]}"; do
+  rm -rf "${tmp_dir:?}/$tree"
+done
 
 # ---------------------------------------------------------------------------
-# 2b. Strip private flake inputs (j0nix-identity-secrets points to a
-#     private Gitea repo whose URL must never leak into the public mirror).
-#     The consumer defaults to settings.secrets.identity.mode = "legacy"
-#     so removing the input does not break evaluation; switching to
-#     shared-flake mode requires the input and is documented as opt-in.
+# 2b. Strip private flake inputs. Every entry in PUBLIC_STRIP_INPUTS points
+#     at a private Gitea repo whose URL embeds SSH credentials, so it must
+#     never reach the mirror. The consumer defaults to
+#     settings.secrets.identity.mode = "legacy" so removing the inputs does
+#     not break evaluation; shared-flake mode requires the input and is
+#     documented as opt-in.
 # ---------------------------------------------------------------------------
+strip_inputs="$(public_strip_lines PUBLIC_STRIP_INPUTS)"
 if [ -f "$tmp_dir/flake.nix" ]; then
-    python3 -c "
-import re, sys
+    STRIP_INPUTS="$strip_inputs" python3 -c "
+import os, re, sys
 with open('$tmp_dir/flake.nix', 'r') as f:
     src = f.read()
 # Strip every private flake input block listed here. Each block is an
@@ -71,7 +74,7 @@ with open('$tmp_dir/flake.nix', 'r') as f:
 #   };
 # Single-line forms are also accepted. Re.sub is called twice with
 # distinct anchoring patterns because the entry can sit at any indent.
-names = ('j0nix-identity-secrets', 'resolve-patch')
+names = [n for n in os.environ.get('STRIP_INPUTS', '').splitlines() if n]
 for name in names:
     pat_anywhere = re.compile(
         r'\n\s*' + re.escape(name) + r'\s*=\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*;\s*\n',
@@ -84,12 +87,12 @@ with open('$tmp_dir/flake.nix', 'w') as f:
 fi
 
 if [ -f "$tmp_dir/flake.lock" ]; then
-    python3 -c "
-import json
+    STRIP_INPUTS="$strip_inputs" python3 -c "
+import json, os
 with open('$tmp_dir/flake.lock') as f:
     d = json.load(f)
 # Remove the node entirely and drop every reference (root + transitive).
-for name in ('j0nix-identity-secrets', 'resolve-patch'):
+for name in [n for n in os.environ.get('STRIP_INPUTS', '').splitlines() if n]:
     d.get('nodes', {}).pop(name, None)
     for node in d.get('nodes', {}).values():
         if isinstance(node, dict) and 'inputs' in node:

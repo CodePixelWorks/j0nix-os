@@ -221,5 +221,9 @@ are rewritten. This is the safest state — useful for testing.
 | `scripts/mirror-sync-forward.sh` | Incremental cherry-pick sync (incremental mode) |
 | `scripts/mirror-sync-backward.sh` | Backward import of GitHub-only PR commits |
 | `scripts/lib/mirror-sanitize.sh` | Shared sanitisation engine: tree filter, author matching, dedup |
+| `scripts/export-public-github.sh` | Sanitised working-tree export (no history) — what the mirror looks like |
+| `scripts/lib/public-strip.sh` | Single source of truth for what the mirror must never contain (private inputs, files, trees); sourced by the export |
+| `scripts/ci-public-strip-check.sh` | Gate: export, publish and mirror-sanitize strip the same things (drift = credential leak) |
+| `scripts/ci-public-inputs-check.sh` | Gate: the user modules must evaluate with the private inputs absent |
 | `.mirror-blacklist` | Files/dirs to strip from every commit |
 | `.mirror-root-whitelist` | Root files explicitly allowed; all others are stripped as safety net |
