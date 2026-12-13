@@ -225,5 +225,6 @@ are rewritten. This is the safest state — useful for testing.
 | `scripts/lib/public-strip.sh` | Single source of truth for what the mirror must never contain (private inputs, files, trees); sourced by the export |
 | `scripts/ci-public-strip-check.sh` | Gate: export, publish and mirror-sanitize strip the same things (drift = credential leak) |
 | `scripts/ci-public-inputs-check.sh` | Gate: the user modules must evaluate with the private inputs absent |
+| `scripts/ci-lint.sh` | Gate: `deadnix --fail` over the tree (unused declarations are invisible to evaluation) |
 | `.mirror-blacklist` | Files/dirs to strip from every commit |
 | `.mirror-root-whitelist` | Root files explicitly allowed; all others are stripped as safety net |

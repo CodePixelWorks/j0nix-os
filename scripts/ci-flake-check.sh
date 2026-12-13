@@ -40,6 +40,11 @@ done
 
 echo ">>> all host and home configurations evaluated"
 
+# Evaluation cannot see dead code: unused let bindings and module
+# arguments evaluate to nothing. Keep that class from growing back.
+echo ">>> unused declarations (deadnix)"
+"$(dirname "$0")/ci-lint.sh"
+
 # The private build never proves the public mirror: publish-public-github.sh
 # strips the private inputs (hermes, drone-ci-mcp, …) and every consumer has
 # to degrade. Guard that here — an unguarded `(inputs.hermes + …)` only
