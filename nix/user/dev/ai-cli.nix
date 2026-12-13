@@ -153,7 +153,6 @@ let
   hermesMcpCfg = ai.hermesMcp or { };
   hermesGiteaCfg = hermesMcpCfg.gitea or { };
   hermesGiteaEnabled = hermesEnabled && (hermesGiteaCfg.enable or false);
-  hermesDonsetchCfg = hermesMcpCfg.donsetch or { };
   # The donsetch web_search/web_extract backends are provided by the
   # web-donsetch plugin shipped with the curated hermes-package (see
   # flake.nix hermes input), synced into ~/.hermes/plugins/.
@@ -166,12 +165,9 @@ let
   # We deliberately do NOT register a second donsetch MCP server here:
   # that would expose a parallel `mcp__donsetch__*` tool surface on top
   # of the built-in web tools that already route to donsetch via the
-  # backend plugin. The hermesMcp.donsetch settings block is read but
-  # ignored for forward-compat — the web-donsetch plugin owns web
-  # research routing exclusively.
-  hermesDonsetchEnabled = false;
-  hermesDonsetchPreferred = false;
-  hermesDonsetchSupervised = hermesDonsetchCfg.supervised or true;
+  # backend plugin. For the same reason there is no
+  # settings.dev.ai.hermesMcp.donsetch block — the renderer would ignore
+  # it and it would read like a knob that does nothing.
   # The retired standalone plugin name (pre-package). Only the prune
   # remains here: the list itself is rendered by the package's
   # config-sync union (see above), this is host history.
