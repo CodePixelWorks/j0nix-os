@@ -39,3 +39,10 @@ for home in $HOMES; do
 done
 
 echo ">>> all host and home configurations evaluated"
+
+# The private build never proves the public mirror: publish-public-github.sh
+# strips the private inputs (hermes, drone-ci-mcp, …) and every consumer has
+# to degrade. Guard that here — an unguarded `(inputs.hermes + …)` only
+# breaks the mirror, never this pipeline's own eval.
+echo ">>> private inputs absent (public mirror)"
+"$(dirname "$0")/ci-public-inputs-check.sh"

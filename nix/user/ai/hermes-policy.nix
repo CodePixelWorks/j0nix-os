@@ -35,35 +35,45 @@ let
   aiSettings = ((settings.dev or { }).ai or { });
   cfg = aiSettings.hermesConfig or { };
   enabled = cfg.enable or false;
+  # The mechanism lives in the hermes package (nixos/modules/config-sync.nix),
+  # so it only exists when the curated hermes input is present. The public
+  # mirror strips that input (scripts/publish-public-github.sh) — there the
+  # policy must degrade instead of breaking evaluation, and an enabled
+  # policy must say loudly that its mechanism is missing.
+  available = (inputs ? hermes) && (inputs.hermes ? outPath);
 
   # Declarative config sync. The module renders one payload (providers,
   # managed blocks, secret pointers) and ships the writer + verifier;
   # everything host-specific stays here as policy. lib.evalModules does
   # not evaluate config.assertions on its own, so they are surfaced
   # below and fire through home-manager's assertions.
-  configSyncEval = lib.evalModules {
-    specialArgs = { inherit pkgs; };
-    modules = [
-      (import (inputs.hermes + "/nixos/modules/config-sync.nix"))
-      { config._module.check = false; }
-      {
-        j0lab.hermes.configSync = {
-          enable = true;
-          managedBlocks = cfg.managedBlocks or { };
-          providers = cfg.providers or { };
-          secrets = cfg.secrets or { };
-          secretSources = cfg.secretSources or { };
-          externalEnv = cfg.externalEnv or [ ];
-          # Union leaf (package-side): names appended to plugins.enabled.
-          # A plugin registers its provider only when its name is listed
-          # there, so the web backend and its plugin must be declared
-          # together — see settings.dev.ai.hermesConfig.plugins.
-          plugins.enable = cfg.plugins.enable or [ ];
-        };
-      }
-    ];
-  };
-  configSync = configSyncEval.config.j0lab.hermes.configSync;
+  configSyncEval =
+    if !available then
+      null
+    else
+      lib.evalModules {
+        specialArgs = { inherit pkgs; };
+        modules = [
+          (import (inputs.hermes + "/nixos/modules/config-sync.nix"))
+          { config._module.check = false; }
+          {
+            j0lab.hermes.configSync = {
+              enable = true;
+              managedBlocks = cfg.managedBlocks or { };
+              providers = cfg.providers or { };
+              secrets = cfg.secrets or { };
+              secretSources = cfg.secretSources or { };
+              externalEnv = cfg.externalEnv or [ ];
+              # Union leaf (package-side): names appended to plugins.enabled.
+              # A plugin registers its provider only when its name is listed
+              # there, so the web backend and its plugin must be declared
+              # together — see settings.dev.ai.hermesConfig.plugins.
+              plugins.enable = cfg.plugins.enable or [ ];
+            };
+          }
+        ];
+      };
+  configSync = if available then configSyncEval.config.j0lab.hermes.configSync else null;
 
   # Server-framework parity for the workstation memory stack: render
   # $HERMES_HOME/mem0.json declaratively (mirrors nixos-server-base
@@ -232,9 +242,18 @@ let
 in
 {
   config = lib.mkMerge [
-    # Module assertions (dangling keyEnv, empty api, noAuth+keyEnv, …).
-    { assertions = configSyncEval.config.assertions or [ ]; }
-    (lib.mkIf enabled {
+    # Module assertions (dangling keyEnv, empty api, noAuth+keyEnv, …) plus
+    # one for the missing mechanism: enabling the policy without the curated
+    # hermes input would silently manage nothing.
+    {
+      assertions =
+        lib.optionals available (configSyncEval.config.assertions or [ ])
+        ++ lib.optional (enabled && !available) {
+          assertion = false;
+          message = "settings.dev.ai.hermesConfig.enable = true needs the curated hermes input (nixos/modules/config-sync.nix). The public mirror strips that input, so the policy cannot be applied — add the hermes flake input or set dev.ai.hermesConfig.enable = false.";
+        };
+    }
+    (lib.mkIf (enabled && available) {
       # Apply the declared leaves, then prove the file matches them —
       # a failed apply must fail the activation, not leave a half
       # written config behind (the writer is atomic, so the file is
