@@ -18,6 +18,10 @@ set -euo pipefail
 #                   needs ships in the hermes package), not with an
 #                   evaluation error about a missing attribute
 #
+# The verdict is computed inside the Nix expression (`throw`), so this script
+# needs nothing but nix itself: the Drone step runs in docker.io/nixos/nix,
+# which has no python3, and a python post-processor there fails with exit 127.
+#
 # Cheap on purpose: no export, no host eval, ~seconds.
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,10 +29,15 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT INT TERM
 
 emit() {
-  # $1 = enable flag, $2 = output file
-  cat > "$2" <<NIX
-let
-  flake = builtins.getFlake "git+file://${repo_root}";
+    # $1 = enable flag, $2 = output file, $3 = verdict name
+    enable=$1
+    out=$2
+    verdict=$3
+
+    {
+        printf 'let\n'
+        printf '  flake = builtins.getFlake "git+file://%s";\n' "$repo_root"
+        cat <<'NIX'
   pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
   # hermes-policy passes lib through to lib.hm.dag (home-manager extends
   # lib with that); stub it so no home-manager checkout is needed here.
@@ -37,7 +46,9 @@ let
   );
   eval = lib.evalModules {
     modules = [
-      (import ${repo_root}/nix/user/ai/hermes-policy.nix)
+NIX
+        printf '      (import %s/nix/user/ai/hermes-policy.nix)\n' "$repo_root"
+        cat <<'NIX'
       # The policy only contributes home.activation entries and assertions;
       # declare just those so no home-manager checkout is needed.
       {
@@ -53,41 +64,50 @@ let
     ];
     specialArgs = {
       inherit lib pkgs;
-      settings.dev.ai.hermesConfig = { enable = $1; };
+NIX
+        printf '      settings.dev.ai.hermesConfig = { enable = %s; };\n' "$enable"
+        cat <<'NIX'
       # exactly what the public mirror has: no hermes input
       inputs = { };
     };
   };
-in {
-  activation = builtins.attrNames eval.config.home.activation;
-  assertions = map (a: a.assertion) eval.config.assertions;
-}
+  activations = builtins.attrNames eval.config.home.activation;
+  # only the assertions the policy itself contributes
+  failing = map (a: a.message) (builtins.filter (a: !a.assertion) eval.config.assertions);
+in
 NIX
+        case "$verdict" in
+            no-activation)
+                cat <<'NIX'
+if activations != [ ] then
+  throw "FAIL: policy registered ${builtins.toJSON activations} without the hermes input"
+else
+  "  ok: no hermesConfig activation without the hermes input"
+NIX
+                ;;
+            assertion)
+                cat <<'NIX'
+if failing == [ ] then
+  throw "FAIL: enabled policy without the hermes input produced no failing assertion"
+else
+  "  ok: enabled policy fails with its own assertion instead of an eval error"
+NIX
+                ;;
+            *)
+                echo "emit: unknown verdict $verdict" >&2
+                return 1
+                ;;
+        esac
+    } > "$out"
 }
 
-emit false "$work/disabled.nix"
-emit true "$work/enabled.nix"
+emit false "$work/disabled.nix" no-activation
+emit true "$work/enabled.nix" assertion
 
 echo ">>> hermes policy without private inputs (public mirror): disabled"
-nix eval --impure --json --file "$work/disabled.nix" > "$work/disabled.json"
-python3 - "$work/disabled.json" <<'PY'
-import json, sys
-data = json.load(open(sys.argv[1]))
-active = [name for name in data["activation"] if name.startswith("hermesConfig")]
-if active:
-    sys.exit(f"FAIL: policy registered {active} without the hermes input")
-print("  ok: no hermesConfig activation without the hermes input")
-PY
+nix eval --impure --raw --file "$work/disabled.nix"
 
 echo ">>> hermes policy without private inputs (public mirror): enabled"
-nix eval --impure --json --file "$work/enabled.nix" > "$work/enabled.json"
-python3 - "$work/enabled.json" <<'PY'
-import json, sys
-data = json.load(open(sys.argv[1]))
-failed = [a for a in data["assertions"] if not a]
-if not failed:
-    sys.exit("FAIL: enabled policy without the hermes input produced no failing assertion")
-print("  ok: enabled policy fails with its own assertion instead of an eval error")
-PY
+nix eval --impure --raw --file "$work/enabled.nix"
 
 echo "ci-public-inputs-check: ok (hermes policy degrades without the private input)"

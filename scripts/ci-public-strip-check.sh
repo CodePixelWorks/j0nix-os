@@ -12,87 +12,97 @@ set -euo pipefail
 # kept the SSH-credentialed hermes and drone-ci-mcp inputs while the rewrite
 # removed them. Drift here is a credential leak, so it fails CI instead of
 # depending on somebody comparing three scripts by eye.
+#
+# Pure bash on purpose: the Drone step runs docker.io/nixos/nix, which ships
+# grep/sort/tr/comm but neither python3 nor sed/awk/cmp. A gate that needs any
+# of those passes on the developer machine and dies with exit 127 in CI — the
+# failure mode that made builds 196/197 red while every local run was green.
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck disable=SC1091  # resolved at runtime from $repo_root
 . "$repo_root/scripts/lib/public-strip.sh"
 
-STRIP_INPUTS="$(public_strip_lines PUBLIC_STRIP_INPUTS)" \
-STRIP_PATHS="$(public_strip_lines PUBLIC_STRIP_PATHS)" \
-STRIP_TRACKED_TREES="$(public_strip_lines PUBLIC_STRIP_TRACKED_TREES)" \
-python3 - \
-  "$repo_root/scripts/publish-public-github.sh" \
-  "$repo_root/scripts/lib/mirror-sanitize.sh" \
-  "$repo_root/scripts/export-public-github.sh" <<'PY'
-import ast
-import os
-import re
-import sys
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT INT TERM
 
-rewriters, export_path = sys.argv[1:-1], sys.argv[-1]
-inputs = set(filter(None, os.environ["STRIP_INPUTS"].splitlines()))
-paths = set(filter(None, os.environ["STRIP_PATHS"].splitlines()))
-tracked_trees = set(filter(None, os.environ["STRIP_TRACKED_TREES"].splitlines()))
+failures=0
+fail() {
+    printf '  - %s\n' "$*"
+    failures=1
+}
 
-failures = []
+# Names of a python tuple literal such as ('a', 'b') — one per line, sorted.
+literal_names() {
+    tr -d "()'\" \t" <<<"$1" | tr ',' '\n' | sort -u | { grep -v '^$' || true; }
+}
 
+# Sorted name list of a shell array, read through the public_strip_lines helper.
+lib_names() {
+    public_strip_lines "$1" | sort -u
+}
 
-def compare(where, found):
-    if found != inputs:
-        failures.append(
-            f"{where} differs from the lib: only-there={sorted(found - inputs)} "
-            f"only-in-lib={sorted(inputs - found)}"
-        )
+compare_set() { # $1 = label, $2 = file with expected names, $3 = file with found
+    if [ "$(cat "$2")" != "$(cat "$3")" ]; then
+        fail "$1 differs from the lib: only-there=[$(comm -13 "$2" "$3" | tr '\n' ' ')] only-in-lib=[$(comm -23 "$2" "$3" | tr '\n' ' ')]"
+    fi
+}
 
+lib_names PUBLIC_STRIP_INPUTS > "$work/lib-inputs"
+lib_names PUBLIC_STRIP_PATHS > "$work/lib-paths"
+lib_names PUBLIC_STRIP_TRACKED_TREES > "$work/lib-trees"
 
-for path in rewriters:
-    label = os.path.basename(path)
-    src = open(path).read()
+for rewriter in publish-public-github.sh lib/mirror-sanitize.sh; do
+    src="$repo_root/scripts/$rewriter"
 
     # flake.nix strip: a literal NAMES tuple.
-    found_names = re.findall(r"^NAMES = (\(.*\))$", src, re.MULTILINE)
-    if not found_names:
-        failures.append(f"{label}: no `NAMES = (...)` literal for the flake.nix strip")
-    for literal in found_names:
-        compare(f"{label} flake.nix strip", set(ast.literal_eval(literal)))
+    if ! grep -qE '^NAMES = \(.*\)$' "$src"; then
+        fail "$rewriter: no \`NAMES = (...)\` literal for the flake.nix strip"
+    fi
+    while read -r literal; do
+        [ -n "$literal" ] || continue
+        literal_names "${literal#NAMES = }" > "$work/found"
+        compare_set "$rewriter flake.nix strip" "$work/lib-inputs" "$work/found"
+    done < <(grep -E '^NAMES = \(.*\)$' "$src")
 
     # flake.lock strip: an inline tuple in the for-loop.
-    found_loops = re.findall(r"^for name in (\(.*\)):$", src, re.MULTILINE)
-    if not found_loops:
-        failures.append(f"{label}: no inline tuple for the flake.lock strip")
-    for literal in found_loops:
-        compare(f"{label} flake.lock strip", set(ast.literal_eval(literal)))
+    if ! grep -qE '^for name in \(.*\):$' "$src"; then
+        fail "$rewriter: no inline tuple for the flake.lock strip"
+    fi
+    while read -r literal; do
+        [ -n "$literal" ] || continue
+        literal="${literal#for name in }"
+        literal_names "${literal%:}" > "$work/found"
+        compare_set "$rewriter flake.lock strip" "$work/lib-inputs" "$work/found"
+    done < <(grep -E '^for name in \(.*\):$' "$src")
+done
+
+publish_src="$repo_root/scripts/publish-public-github.sh"
 
 # File wipe in the rewrite: the `rm -f` line that carries settings.nix.
-publish_src = open(rewriters[0]).read()
-m = re.search(r"^rm -f (.*settings\.nix.*)$", publish_src, re.MULTILINE)
-if not m:
-    failures.append("publish: no `rm -f … settings.nix …` line for the file wipe")
-else:
-    found = set(m.group(1).split())
-    if found != paths:
-        failures.append(
-            f"publish file wipe differs from the lib: only-there={sorted(found - paths)} "
-            f"only-in-lib={sorted(paths - found)}"
-        )
+wipe_line="$(grep -E '^rm -f .*settings\.nix.*$' "$publish_src" | head -1)"
+if [ -z "$wipe_line" ]; then
+    fail "publish: no \`rm -f … settings.nix …\` line for the file wipe"
+else
+    printf '%s\n' "${wipe_line#rm -f }" | tr ' ' '\n' | sort -u | { grep -v '^$' || true; } > "$work/found"
+    compare_set "publish file wipe" "$work/lib-paths" "$work/found"
+fi
 
 # Trees in git must be gone entirely from the history.
-for tree in sorted(tracked_trees):
-    if f"rm -rf {tree}" not in publish_src:
-        failures.append(f"publish never removes the tree {tree}")
+while read -r tree; do
+    [ -n "$tree" ] || continue
+    grep -qF "rm -rf $tree" "$publish_src" || fail "publish never removes the tree $tree"
+done < "$work/lib-trees"
 
 # The export copies untracked files too, so it must remove every tree in the
 # lib (not just the tracked ones) — through the shared array, not a copy.
-export_src = open(export_path).read()
-for array in ("PUBLIC_STRIP_INPUTS", "PUBLIC_STRIP_PATHS", "PUBLIC_STRIP_TREES"):
-    if array not in export_src:
-        failures.append(f"export: does not use the shared {array} array")
+export_src="$repo_root/scripts/export-public-github.sh"
+for array in PUBLIC_STRIP_INPUTS PUBLIC_STRIP_PATHS PUBLIC_STRIP_TREES; do
+    grep -qF "$array" "$export_src" || fail "export: does not use the shared $array array"
+done
 
-if failures:
-    print("ci-public-strip-check: FAIL")
-    for failure in failures:
-        print("  - " + failure)
-    sys.exit(1)
+if [ "$failures" -ne 0 ]; then
+    echo "ci-public-strip-check: FAIL"
+    exit 1
+fi
 
-print("ci-public-strip-check: ok (export, publish and mirror-sanitize strip the same things)")
-PY
+echo "ci-public-strip-check: ok (export, publish and mirror-sanitize strip the same things)"
