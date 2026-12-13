@@ -1,22 +1,15 @@
-# PdfCraft (ArtCraft) — open-source PDF workbench (Rust, v0.9.0 alpha).
+# PdfCraft (storytold/pdfcraft) — open-source PDF workbench (Rust).
 #
-# Consumed from github:ipeglin/artcraft-nix (AppImage-packaged from the
-# official releases, sha256-verified mirrors). Only the pdfcraft package
-# — not the whole suite.
+# Packaged natively in nixpkgs. The pin carries 0.21.1; the `pdfcraft`
+# override in lib/flake/overlays.nix carries it to the current upstream
+# release (see there for the drop condition).
 #
-# The module form (inputs.artcraft.nixosModules.default) installs EVERY
-# app + links /usr/share/fonts; we only want pdfcraft, so the package is
-# installed directly and the font-dir requirement is handled here.
-{ lib, pkgs, inputs, ... }:
-let
-  artcraftPkgs = inputs.artcraft.packages.${pkgs.stdenv.hostPlatform.system};
-in
+# History: this module used to consume the artcraft-nix AppImage, which was
+# stuck at 0.4.0 upstream — hence the flake input and the
+# fonts.fontDir.enable = mkForce workaround are gone. The native package
+# carries its own fonts (CRAFT_FONTS_DIR -> pkgs.craft-fonts); nothing here
+# depends on /usr/share/fonts.
+{ pkgs, ... }:
 {
-  environment.systemPackages = [ artcraftPkgs.pdfcraft ];
-
-  # The ArtCraft apps' text tools look in /usr/share/fonts, not through
-  # fontconfig (module README). fontconfig's fontDir already renders the
-  # system fonts there on j0nix-os — asserted so a fontconfig change
-  # never silently breaks PdfCraft text rendering.
-  fonts.fontDir.enable = lib.mkForce true;
+  environment.systemPackages = [ pkgs.pdfcraft ];
 }

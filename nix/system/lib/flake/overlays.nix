@@ -72,6 +72,44 @@ let
                          '<Theme mode="default">Dark</Theme>'
       '';
     });
+    # pdfcraft 0.23.2: the pinned nixpkgs carries 0.21.1, and the previous
+    # consumer (inputs.artcraft, AppImage from github:ipeglin/artcraft-nix)
+    # was stuck at 0.4.0 — the artcraft mirror never moved past it. Carry
+    # the upstream nixpkgs expression forward until the pin moves: same
+    # derivation shape, only version, hashes and the 0.22/0.23 upstream
+    # build fixes differ (krilla patch entry, startup-update-check string,
+    # bundled AWS-LC instead of the system library + cmake to build it).
+    # Drop this entry once the pin's pkgs.pdfcraft.version is >= 0.23.2.
+    pdfcraft = prev.pdfcraft.overrideAttrs (old: {
+      version = "0.23.2";
+      src = final.fetchFromGitHub {
+        owner = "storytold";
+        repo = "pdfcraft";
+        tag = "v0.23.2";
+        hash = "sha256-vtTyfe4I65pcPxSBg9jaXex8LF9s23sFitPBT3/GXOw=";
+      };
+      cargoHash = "sha256-XmJ1BXzxoIokmqZmYdVOMMfn2XkcVBwjH9N8ZlraGOs=";
+      postPatch = ''
+        sed -i -E '/^(egui_demo_lib|egui_inspection|egui_system_font_provider|krilla) = /d' Cargo.toml
+
+        # No upstream opt-out yet: https://github.com/storytold/craft-libs/issues/492
+        substituteInPlace apps/pdfcraft/src/main.rs \
+          --replace-fail 'app.set_startup_update_check(!is_nightly());' 'app.set_startup_update_check(false);'
+      ''
+      + final.lib.optionalString prev.stdenv.hostPlatform.isx86_64 ''
+            # rten-gemm uses AVX512-VNNI intrinsics that fail to compile with nixpkgs rustc.
+            substituteInPlace "$cargoDepsCopy"/source-registry-0/rten-gemm-*/src/i8dot.rs \
+              --replace-fail \
+              '            if let Some(isa) = x86_64::Avx512VnniIsa::new() {
+                        return unsafe { dispatch_avx512_vnni(isa, self) };
+                    }
+        ' \
+              ""
+      '';
+      nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ final.cmake ];
+      buildInputs = [ ];
+      preBuild = "unset AWS_LC_SYS_USE_SYSTEM";
+    });
     bettersoundcloud = final.callPackage (baseDir + "/nix/system/software/pkgs/audio/better-soundcloud.nix") { };
     mcp-language-server-j0nix = final.callPackage (baseDir + "/nix/system/software/pkgs/dev/mcp-language-server.nix") {
       src = inputs.mcp-language-server-src;
