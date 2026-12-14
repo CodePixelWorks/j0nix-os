@@ -81,6 +81,11 @@ let
               # Host-specific extras only. `providers`, `secretSources` and
               # the shared policy live in ai-config now — passing them here
               # as well would be the second copy this split exists to avoid.
+              # `ai.providers` is the exception that proves it: the attrset
+              # merges into the registry defaults, so a host can add a
+              # provider ai-config does not carry (an operator .env key)
+              # without restating the ones it does.
+              ai.providers = cfg.providers or { };
               j0lab.hermes.configSync = {
                 enable = true;
                 managedBlocks = cfg.managedBlocks or { };
