@@ -468,7 +468,7 @@ if [ -f flake.nix ]; then
 import re
 with open('flake.nix', 'r') as f:
     src = f.read()
-NAMES = ('resolve-patch', 'j0nix-identity-secrets', 'hermes', 'drone-ci-mcp')
+NAMES = ('resolve-patch', 'j0nix-identity-secrets', 'hermes', 'ai-config', 'drone-ci-mcp')
 BLOCK = r'\s*=\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*;\s*\n'
 for name in NAMES:
     esc = re.escape(name)
@@ -486,7 +486,7 @@ if [ -f flake.lock ]; then
 import json
 with open('flake.lock') as f:
     d = json.load(f)
-for name in ('resolve-patch', 'j0nix-identity-secrets', 'hermes', 'drone-ci-mcp'):
+for name in ('resolve-patch', 'j0nix-identity-secrets', 'hermes', 'ai-config', 'drone-ci-mcp'):
     d['nodes'].pop(name, None)
     for node in d['nodes'].values():
         if isinstance(node, dict) and 'inputs' in node:

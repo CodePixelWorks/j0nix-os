@@ -40,7 +40,13 @@ let
   # mirror strips that input (scripts/publish-public-github.sh) — there the
   # policy must degrade instead of breaking evaluation, and an enabled
   # policy must say loudly that its mechanism is missing.
-  available = (inputs ? hermes) && (inputs.hermes ? outPath);
+  # Two inputs, one mechanism: hermes owns the renderer/verifier, ai-config
+  # owns the data (providers, the shared agent policy). Both are private
+  # inputs, so the public mirror strips both — see
+  # scripts/publish-public-github.sh.
+  available =
+    (inputs ? hermes) && (inputs.hermes ? outPath)
+    && (inputs ? ai-config) && (inputs.ai-config ? moduleBundle);
 
   # Declarative config sync. The module renders one payload (providers,
   # managed blocks, secret pointers) and ships the writer + verifier;
@@ -53,25 +59,38 @@ let
     else
       lib.evalModules {
         specialArgs = { inherit pkgs; };
-        modules = [
-          (import (inputs.hermes + "/nixos/modules/config-sync.nix"))
-          { config._module.check = false; }
-          {
-            j0lab.hermes.configSync = {
-              enable = true;
-              managedBlocks = cfg.managedBlocks or { };
-              providers = cfg.providers or { };
-              secrets = cfg.secrets or { };
-              secretSources = cfg.secretSources or { };
-              externalEnv = cfg.externalEnv or [ ];
-              # Union leaf (package-side): names appended to plugins.enabled.
-              # A plugin registers its provider only when its name is listed
-              # there, so the web backend and its plugin must be declared
-              # together — see settings.dev.ai.hermesConfig.plugins.
-              plugins.enable = cfg.plugins.enable or [ ];
-            };
-          }
-        ];
+        modules =
+          # Providers, the shared managed blocks, the plugin union and the
+          # secret plumbing come from NixOS/ai-config. The bundle is a flake
+          # output, not a path: a rename inside that repo cannot leave this
+          # import pointing at nothing.
+          (inputs.ai-config.moduleBundle or [ ])
+          ++ [
+            (import (inputs.hermes + "/nixos/modules/config-sync.nix"))
+            { config._module.check = false; }
+            {
+              # sops belongs to this tree (sops-nix home-manager module), so
+              # ai-config must not render `sops.secrets` a second time; the
+              # prefix keeps the pointers identical to what sops-nix writes
+              # (`%h` is expanded by the generated helper at runtime).
+              ai.sops.enable = false;
+              ai.secretPathPrefix = "%h/.config/sops-nix/secrets/";
+              ai.hermes.enable = true;
+              ai.hermesProfile.enable = true;
+
+              # Host-specific extras only. `providers`, `secretSources` and
+              # the shared policy live in ai-config now — passing them here
+              # as well would be the second copy this split exists to avoid.
+              j0lab.hermes.configSync = {
+                enable = true;
+                managedBlocks = cfg.managedBlocks or { };
+                externalEnv = cfg.externalEnv or [ ];
+                # Union leaf (package-side): host additions are appended to
+                # the policy layer's names, never replacing them.
+                plugins.enable = cfg.plugins.enable or [ ];
+              };
+            }
+          ];
       };
   configSync = if available then configSyncEval.config.j0lab.hermes.configSync else null;
 
@@ -250,7 +269,7 @@ in
         lib.optionals available (configSyncEval.config.assertions or [ ])
         ++ lib.optional (enabled && !available) {
           assertion = false;
-          message = "settings.dev.ai.hermesConfig.enable = true needs the curated hermes input (nixos/modules/config-sync.nix). The public mirror strips that input, so the policy cannot be applied — add the hermes flake input or set dev.ai.hermesConfig.enable = false.";
+          message = "settings.dev.ai.hermesConfig.enable = true needs two inputs: the curated hermes package (the config-sync mechanism) and ai-config (providers + shared policy). The public mirror strips both, so the policy cannot be applied — add the flake inputs or set dev.ai.hermesConfig.enable = false.";
         };
     }
     (lib.mkIf (enabled && available) {
