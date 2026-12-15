@@ -299,6 +299,12 @@ let
   hermesCodegraphPackage = hermesMcpPackageFromHermes "codegraph";
   hermesCodegraphCfg = hermesMcpCfg.codegraph or { };
   hermesCodegraphEnabled = hermesEnabled && (hermesCodegraphCfg.enable or false) && hermesCodegraphPackage != null;
+  # Plannotator Inbox — MCP client for the local Inbox (stdio, reads the
+  # 0600 registry under $HOME/.plannotator). Package ships in the hermes
+  # package (pkgs/plannotator.nix, same pin as the server Inbox stack).
+  hermesPlannotatorPackage = hermesMcpPackageFromHermes "plannotator";
+  hermesPlannotatorCfg = hermesMcpCfg.plannotator-inbox or { };
+  hermesPlannotatorEnabled = hermesEnabled && (hermesPlannotatorCfg.enable or false) && hermesPlannotatorPackage != null;
   # Hindsight memory MCP — url-only plugin (no package needed): the
   # j0lab tailnet Hindsight API (document/interaction recall, second
   # memory bank next to mem0).
@@ -499,6 +505,13 @@ let
                   telemetry = hermesCodegraphCfg.telemetry or false;
                 };
               })
+              // (lib'.optionalAttrs hermesPlannotatorEnabled {
+                plannotator-inbox = {
+                  enable = true;
+                  package = hermesPlannotatorPackage;
+                  dataDir = hermesPlannotatorCfg.dataDir or null;
+                };
+              })
               // (lib'.optionalAttrs hermesHindsightEnabled {
                 hindsight = {
                   enable = true;
@@ -545,6 +558,7 @@ let
         (if hermesNextDevtoolsEnabled then "next-devtools" else null)
         (if hermesAwwwardsEnabled then "awwwards" else null)
         (if hermesCodegraphEnabled then "codegraph" else null)
+        (if hermesPlannotatorEnabled then "plannotator-inbox" else null)
         (if hermesHindsightEnabled then "hindsight" else null)
       ];
       missing = lib.filter (name: !(builtins.hasAttr name hermesRenderedServers)) expected;
@@ -615,7 +629,7 @@ let
       # Remove managed servers that are no longer desired so disabling a
       # hermesMcp block in settings actually removes the config entry.
       for name in list(servers.keys()):
-          if name in ("gitea", "donsetch", "opnsense", "comfy", "drone-ci", "aidex", "nil", "rust-analyzer", "file-toolbox", "next-devtools", "awwwards", "hindsight", "codegraph") and name not in desired_servers:
+          if name in ("gitea", "donsetch", "opnsense", "comfy", "drone-ci", "aidex", "nil", "rust-analyzer", "file-toolbox", "next-devtools", "awwwards", "hindsight", "codegraph", "plannotator-inbox") and name not in desired_servers:
               del servers[name]
               changed = True
 
