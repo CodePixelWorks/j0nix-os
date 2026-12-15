@@ -9,6 +9,18 @@
 # the store, so the background updater is off — move versions with the nix
 # flake lock like every other tool.
 #
+# Herdr app (desktop GUI, herdrdev/herdr-app) is the second product: a
+# separate window with spaces/tabs/panes that runs its own herdr-core
+# (nixpkgs pkgs.herdr-core) instead of the TUI's server — sessions are not
+# shared, both can run side by side. It is not packaged in nixpkgs and has
+# no GitHub release assets: upstream serves the Linux tarball from
+# releases.herdr.dev (manifest latest.json carries version + sha256), so we
+# pin that tarball here. The wrapper sets HERDR_APP_NO_UPDATE=1 (nix owns
+# the version; the in-app updater would replace the store binary) and
+# HERDR_TELEMETRY=0 (usage telemetry is on by default upstream). Needs a
+# desktop session with a working Vulkan driver; libvulkan/EGL/wayland are
+# dlopen()ed, so they go into LD_LIBRARY_PATH via the wrapper.
+#
 # Workstation integration:
 #   * Hermes reports its resumable session id to its herdr pane through a
 #     tiny plugin (`herdr integration install hermes` →
@@ -191,9 +203,76 @@ let
       bun run src/actions/configure.ts
     '';
   };
+  # ── herdr app (desktop GUI, pinned release tarball) ────────────────────
+  # releases.herdr.dev/app/latest.json → 0.1.21, linux-x86_64 tarball sha256
+  # bcd5055b…; layout herdr-app/{herdr-app,herdr-app.svg,LICENSE,
+  # THIRD-PARTY-NOTICES}. Upstream's installer unpacks it to
+  # ~/.local/share/herdr-app and links ~/.local/bin/herdr-app; here the
+  # tarball lives in the store and a wrapper covers the store-wise concerns.
+  herdrApp = pkgs.stdenvNoCC.mkDerivation {
+    pname = "herdr-app";
+    version = "0.1.21";
+    src = pkgs.fetchurl {
+      url = "https://releases.herdr.dev/app/0.1.21/herdr-app-linux-x86_64.tar.gz";
+      hash = "sha256-vNUFWyMJJozdnn+ktt36Pjq8XG/7Ez3L5hzqRKSlHTU=";
+    };
+    sourceRoot = "herdr-app";
+    nativeBuildInputs = [
+      pkgs.autoPatchelfHook
+      pkgs.makeWrapper
+    ];
+    buildInputs = [
+      pkgs.libxcb
+      pkgs.libxkbcommon
+      pkgs.libgcc.lib
+    ];
+    dontBuild = true;
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out/lib/herdr-app $out/bin
+      cp -a . $out/lib/herdr-app/
+      makeWrapper $out/lib/herdr-app/herdr-app $out/bin/herdr-app \
+        --set HERDR_APP_NO_UPDATE 1 \
+        --set HERDR_TELEMETRY 0 \
+        --prefix LD_LIBRARY_PATH : "${
+          lib.makeLibraryPath [
+            pkgs.vulkan-loader
+            pkgs.libglvnd
+            pkgs.wayland
+            pkgs.libxkbcommon
+            pkgs.libxcb
+          ]
+        }"
+      runHook postInstall
+    '';
+  };
 in
 lib.mkIf enabled {
-  j0nix.user.software.packages = [ pkgs.herdr ] ++ lib.optionals pluginsEnabled [ pkgs.bun ];
+  j0nix.user.software.packages =
+    [
+      pkgs.herdr
+      # Desktop app's terminal backend (`herdr-core`, `hc`); the app finds a
+      # core on PATH and does not install its own. 0.1.20 ≥ core_min 0.1.11.
+      pkgs.herdr-core
+      herdrApp
+    ]
+    ++ lib.optionals pluginsEnabled [ pkgs.bun ];
+
+  # Desktop entry + icon, matching upstream's installer (Categories,
+  # StartupWMClass and icon name).
+  xdg.dataFile."applications/herdr-app.desktop".text = ''
+    [Desktop Entry]
+    Type=Application
+    Name=Herdr
+    Comment=Terminals and coding agents that keep running
+    Exec=${herdrApp}/bin/herdr-app
+    Icon=herdr-app
+    Terminal=false
+    Categories=Development;
+    StartupWMClass=herdr-app
+  '';
+  xdg.dataFile."icons/hicolor/scalable/apps/herdr-app.svg".source =
+    "${herdrApp}/lib/herdr-app/herdr-app.svg";
 
   xdg.configFile."herdr/config.toml".text = ''
     # Managed by j0nix-os (nix/user/ai/herdr.nix). Only overrides live here;
