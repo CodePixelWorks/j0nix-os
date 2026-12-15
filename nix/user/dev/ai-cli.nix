@@ -294,6 +294,11 @@ let
   hermesAwwwardsCfg = hermesMcpCfg.awwwards or { };
   hermesAwwwardsPackage = hermesMcpPackageFromHermes "awwwards-mcp";
   hermesAwwwardsEnabled = hermesEnabled && (hermesAwwwardsCfg.enable or false) && hermesAwwwardsPackage != null;
+  # CodeGraph — local code-intelligence graph (one MCP tool: codegraph_explore).
+  # Package ships in the hermes package (pkgs/codegraph.nix).
+  hermesCodegraphPackage = hermesMcpPackageFromHermes "codegraph";
+  hermesCodegraphCfg = hermesMcpCfg.codegraph or { };
+  hermesCodegraphEnabled = hermesEnabled && (hermesCodegraphCfg.enable or false) && hermesCodegraphPackage != null;
   # Hindsight memory MCP — url-only plugin (no package needed): the
   # j0lab tailnet Hindsight API (document/interaction recall, second
   # memory bank next to mem0).
@@ -485,6 +490,15 @@ let
                   atlas = hermesAwwwardsCfg.atlas or false;
                 };
               })
+              // (lib'.optionalAttrs hermesCodegraphEnabled {
+                codegraph = {
+                  enable = true;
+                  package = hermesCodegraphPackage;
+                  projectPath = hermesCodegraphCfg.projectPath or null;
+                  watch = hermesCodegraphCfg.watch or true;
+                  telemetry = hermesCodegraphCfg.telemetry or false;
+                };
+              })
               // (lib'.optionalAttrs hermesHindsightEnabled {
                 hindsight = {
                   enable = true;
@@ -517,15 +531,35 @@ let
       hermesPluginEval.config.j0lab.hermes.renderedMcpServers or { }
     else
       { };
+  # Fail loudly when a server is enabled here but the hermes package does not
+  # know its mcpPlugins option. The eval runs with `_module.check = false`, so
+  # an unknown plugin name is silently ignored, the server is missing from
+  # renderedMcpServers and the config sync then *removes* it from config.yaml —
+  # exactly how file-toolbox and rust-analyzer vanished without a trace.
+  hermesRenderedGuardAssertions =
+    let
+      expected = lib.filter (name: name != null) [
+        (if hermesNilEnabled then "nil" else null)
+        (if hermesRustAnalyzerEnabled then "rust-analyzer" else null)
+        (if hermesFileToolboxEnabled then "file-toolbox" else null)
+        (if hermesNextDevtoolsEnabled then "next-devtools" else null)
+        (if hermesAwwwardsEnabled then "awwwards" else null)
+        (if hermesCodegraphEnabled then "codegraph" else null)
+        (if hermesHindsightEnabled then "hindsight" else null)
+      ];
+      missing = lib.filter (name: !(builtins.hasAttr name hermesRenderedServers)) expected;
+    in
+    map (name: {
+      assertion = false;
+      message = "hermes: MCP server '${name}' is enabled in j0nix-os but the hermes package rendered no entry for it — its mcpPlugins.${name} option is missing (the config sync would drop the server from config.yaml)";
+    }) missing;
   # Plugin-module assertions (drone-ci privacy/writes combo, opnsense
   # verifySsl+insecureAck pair) — lib.evalModules does not evaluate
   # config.assertions on its own, so surface them here and let the
   # host's assertions list fire them.
   hermesPluginAssertions =
-    if hermesPluginEval != null then
-      hermesPluginEval.config.assertions or [ ]
-    else
-      [ ];
+    (if hermesPluginEval != null then hermesPluginEval.config.assertions or [ ] else [ ])
+    ++ hermesRenderedGuardAssertions;
 
   mcpRemotes = ai.mcpRemotes or { };
   hermesPackage = pkgs.hermes-agent-ext or null;
@@ -581,7 +615,7 @@ let
       # Remove managed servers that are no longer desired so disabling a
       # hermesMcp block in settings actually removes the config entry.
       for name in list(servers.keys()):
-          if name in ("gitea", "donsetch", "opnsense", "comfy", "drone-ci", "aidex", "nil", "rust-analyzer", "file-toolbox", "next-devtools", "awwwards", "hindsight") and name not in desired_servers:
+          if name in ("gitea", "donsetch", "opnsense", "comfy", "drone-ci", "aidex", "nil", "rust-analyzer", "file-toolbox", "next-devtools", "awwwards", "hindsight", "codegraph") and name not in desired_servers:
               del servers[name]
               changed = True
 
