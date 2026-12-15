@@ -347,6 +347,7 @@ in
 {
   imports = [
     ./ai-cli.nix
+    ../ai/herdr.nix
     ../ai/hermes-policy.nix
     ../ai/plannotator-inbox.nix
     ./gpg.nix
