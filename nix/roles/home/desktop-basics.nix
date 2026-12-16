@@ -7,6 +7,7 @@ let
     (pkgs.loupe or null)
     (pkgs.gnome-calculator or null)
     (pkgs.gparted or null)
+    (pkgs.parted or null)
     (pkgs.nwg-look or null)
     (pkgs.pavucontrol or null)
     (pkgs.yad or null)
